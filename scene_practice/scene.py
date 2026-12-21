@@ -1,0 +1,96 @@
+"""
+scene.py - a practice scene as data (scenes/<id>.json), validated when it is loaded.
+
+Everything scene-specific lives in the file: who the partner is, the phrases this scene may use, the facts the
+partner must give when asked, how a goodbye and a handover are worded, and the backup lines for each stage. A new
+scene is a new file, never new code.
+"""
+
+import json
+import re
+from dataclasses import dataclass
+from pathlib import Path
+
+_SCENE_ID = re.compile(r"[a-z0-9_]{1,40}")
+BACKUP_STAGES = ("after_goodbye", "after_question", "before_handover", "otherwise")
+
+
+@dataclass(frozen=True)
+class Fact:
+    when: str      # the learner says this ("how much") ...
+    say: str       # ... so the partner's line must contain this ("three dollars")
+
+
+@dataclass(frozen=True)
+class Scene:
+    id: str
+    place: str
+    partner: str
+    partner_name: str
+    situation: str
+    max_words: int
+    max_new_words: int
+    scene_words: tuple[str, ...]
+    facts: tuple[Fact, ...]
+    goodbye_phrases: tuple[str, ...]
+    handover_phrases: tuple[str, ...]
+    item_words: tuple[str, ...]
+    backup_lines: dict[str, tuple[str, ...]]
+    style_examples: tuple[str, ...]
+
+
+def load_scene(folder: Path, scene_id: str) -> Scene:
+    """Reads scenes/<scene_id>.json. Raises FileNotFoundError for an unknown id and ValueError for a bad file."""
+    if _SCENE_ID.fullmatch(scene_id) is None:
+        raise FileNotFoundError(scene_id)
+    path = folder / f"{scene_id}.json"
+    if not path.is_file():
+        raise FileNotFoundError(scene_id)
+    raw = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        scene = Scene(
+            id=scene_id,
+            place=_text(raw, "place"),
+            partner=_text(raw, "partner"),
+            partner_name=_text(raw, "partner_name"),
+            situation=_text(raw, "situation"),
+            max_words=_count(raw, "max_words", 1, 30),
+            max_new_words=_count(raw, "max_new_words", 0, 5),
+            scene_words=_texts(raw, "scene_words"),
+            facts=tuple(Fact(_text(f, "when"), _text(f, "say")) for f in raw.get("facts", [])),
+            goodbye_phrases=_texts(raw, "goodbye_phrases"),
+            handover_phrases=_texts(raw, "handover_phrases"),
+            item_words=_texts(raw, "item_words"),
+            backup_lines={stage: _texts(raw["backup_lines"], stage) for stage in BACKUP_STAGES},
+            style_examples=_texts(raw, "style_examples"),
+        )
+    except (KeyError, TypeError) as problem:
+        raise ValueError(f"scene {scene_id}: missing or wrong field {problem}") from None
+    for stage in BACKUP_STAGES:
+        if not scene.backup_lines[stage]:
+            raise ValueError(f"scene {scene_id}: backup_lines.{stage} is empty")
+    return scene
+
+
+def _text(raw: dict, key: str) -> str:
+    value = raw[key]
+    if not isinstance(value, str) or not value.strip():
+        raise TypeError(key)
+    return value
+
+
+def _texts(raw: dict, key: str) -> tuple[str, ...]:
+    values = raw[key]
+    if not isinstance(values, list):
+        raise TypeError(key)
+    for value in values:
+        if not isinstance(value, str) or not value.strip():
+            raise TypeError(key)
+    return tuple(values)
+
+
+def _count(raw: dict, key: str, low: int, high: int) -> int:
+    value = raw[key]
+    if not isinstance(value, int) or isinstance(value, bool) or not low <= value <= high:
+        raise TypeError(f"{key} must be a whole number from {low} to {high}")
+    return value

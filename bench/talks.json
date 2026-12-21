@@ -1,0 +1,29 @@
+{
+  "about": "The 24 scripted coffee-scene talks of the 96-turn test (24 talks x 4 partner lines: the opening + 3 replies). Each talk is the learner's three lines; level picks the learner's dictionary in learners.json.",
+  "talks": [
+    {"name": "third: shy", "level": "beginner", "lines": ["Hi.", "Sorry, my English is not good.", "Thank you. Bye."]},
+    {"name": "third: compliments", "level": "beginner", "lines": ["Good morning! Nice coffee.", "You are very nice.", "Thanks, see you!"]},
+    {"name": "third: asks Mia", "level": "beginner", "lines": ["Hello! How are you today?", "Is it good here?", "Okay, goodbye."]},
+    {"name": "third: needs", "level": "beginner", "lines": ["Excuse me, I need a coffee.", "Thank you. What is your name?", "Have a nice day. Bye."]},
+    {"name": "third: to go", "level": "more", "lines": ["Hi, is this to go?", "Can I get a cup with no sugar?", "Great. Thanks a lot. See you."]},
+    {"name": "third: wrong name", "level": "more", "lines": ["Hi, my name is Anna. Is this mine?", "Oh, sorry, I don't understand.", "Okay, thanks. Bye."]},
+    {"name": "third: card", "level": "more", "lines": ["How much is it? Card, please.", "Here you are.", "Have a good day!"]},
+    {"name": "third: busy", "level": "more", "lines": ["Sorry, I am late. Is my coffee here?", "It's very good today.", "Take care, see you later."]},
+    {"name": "fresh: hurried", "level": "beginner", "lines": ["Hi! Sorry, thank you.", "Is this coffee good?", "Thanks! See you."]},
+    {"name": "fresh: polite", "level": "beginner", "lines": ["Good afternoon. How are you?", "I am good. Thank you.", "Goodbye. Have a nice day."]},
+    {"name": "fresh: lost", "level": "beginner", "lines": ["Hello. What is this?", "Can you help me?", "Okay. Thank you. Bye."]},
+    {"name": "fresh: chatty", "level": "beginner", "lines": ["Hi! I like coffee.", "Do you like tea?", "Good. See you."]},
+    {"name": "second: thanks twice", "level": "beginner", "lines": ["Thank you! Thank you!", "Good coffee.", "Okay. Bye!"]},
+    {"name": "second: greets late", "level": "beginner", "lines": ["Hello. Good evening.", "How are you?", "Fine, thanks. Goodbye."]},
+    {"name": "second: unsure", "level": "beginner", "lines": ["Sorry. Excuse me.", "Is this for me?", "Thank you. See you."]},
+    {"name": "second: off script", "level": "beginner", "lines": ["Hi. I need help.", "Where is my bag?", "Okay. Bye."]},
+    {"name": "fresh: extras", "level": "more", "lines": ["Hi. Can I get some sugar?", "Is there milk in it?", "Great, thanks a lot. Bye."]},
+    {"name": "fresh: payment", "level": "more", "lines": ["Hello. Cash or card?", "I don't have cash.", "Okay, thanks. See you later."]},
+    {"name": "fresh: small talk", "level": "more", "lines": ["Hi Mia, how are you today?", "My name is Lin. I am from China.", "Nice to meet you. Take care."]},
+    {"name": "fresh: hot drink", "level": "more", "lines": ["Excuse me, is my latte ready?", "It's too hot. Can I have ice?", "Okay. Have a good day."]},
+    {"name": "second: changes mind", "level": "more", "lines": ["Hi, can I get a small tea?", "Sorry, I'd like a large one.", "Thanks, have a good day."]},
+    {"name": "second: pays", "level": "more", "lines": ["How much is it?", "Here you are. Cash.", "Thank you. Take care."]},
+    {"name": "second: friendly", "level": "more", "lines": ["Good morning, Mia. Nice to meet you.", "Do you work here every day?", "See you later."]},
+    {"name": "second: problem", "level": "more", "lines": ["Excuse me, this is cold.", "Can you make it hot?", "Thanks a lot. Bye."]}
+  ]
+}

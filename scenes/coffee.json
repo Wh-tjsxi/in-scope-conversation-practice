@@ -1,0 +1,30 @@
+{
+  "place": "At the coffee shop",
+  "partner": "a friendly barista",
+  "partner_name": "Mia",
+  "situation": "the learner picks up a coffee they ordered",
+  "max_words": 8,
+  "max_new_words": 0,
+  "scene_words": ["coffee", "latte", "tea", "milk", "sugar", "here is your", "here's your", "here you go",
+                  "here you are", "three dollars", "enjoy", "i don't know", "sorry to hear that", "would you like",
+                  "do you want", "some", "take care", "come back", "good night", "that's", "no", "day", "go", "soon",
+                  "again", "one", "i'm", "it's", "oh", "yes", "know"],
+  "facts": [{"when": "how much", "say": "three dollars"}],
+  "goodbye_phrases": ["bye", "goodbye", "see you", "take care", "have a nice day", "have a good day",
+                      "have a great day", "have a good one", "come back"],
+  "handover_phrases": ["here is your", "here's your", "here you go", "here you are", "this is your"],
+  "item_words": ["coffee", "latte", "tea", "milk", "sugar", "ice", "drink"],
+  "backup_lines": {
+    "after_goodbye": ["Bye! See you!", "Goodbye!", "Bye!"],
+    "after_question": ["Sorry, I don't know.", "Okay.", "Great!"],
+    "before_handover": ["Okay! Here is your coffee.", "Okay. Enjoy your coffee."],
+    "otherwise": ["Okay. Take your time.", "Okay!", "Great!"]
+  },
+  "style_examples": [
+    "Learner asks the price: It's three dollars.",
+    "Learner asks something you can't answer: Sorry, I don't know.",
+    "Learner shares bad news: Oh no, sorry to hear that.",
+    "Learner asks how you are: I'm good, thanks. And you?",
+    "Learner says goodbye: Bye! Have a nice day!"
+  ]
+}

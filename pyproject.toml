@@ -1,0 +1,25 @@
+# pyproject.toml - the scene-practice mini-app: a conversation partner that only speaks words the learner knows,
+# served on an open model with vLLM. Exact versions are pinned so a fresh clone installs the same thing.
+[project]
+name = "scene-practice"
+version = "0.1.0"
+description = "A scene-practice conversation partner confined to each learner's known words, served with vLLM"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi==0.168.3",
+    "uvicorn==0.58.0",
+    "httpx==0.29.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["scene_practice"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
