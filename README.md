@@ -1,4 +1,4 @@
-<p align="center"><b>English</b> · <a href="README.zh-CN.md">简体中文</a></p>
+<p align="center"><a href="README.md"><img src="https://img.shields.io/badge/English-c0521c?style=for-the-badge" alt="English (this page)"></a> <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-8a8a8a?style=for-the-badge" alt="简体中文"></a></p>
 
 <p align="center">
   <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><img src="docs/brand/banner.png" alt="Scene practice: speak a new language from your very first words" width="100%"></a>
@@ -232,7 +232,7 @@ model.
 ```bash
 git clone https://github.com/Wh-tjsxi/in-scope-conversation-practice && cd in-scope-conversation-practice
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest -q                    # 375 tests, no GPU
+.venv/bin/python -m pytest -q                    # 378 tests, no GPU
 ```
 
 **3. Your own GPUs on [Modal](https://modal.com)** (an L4 is about $0.74 an hour while awake; nothing while asleep):

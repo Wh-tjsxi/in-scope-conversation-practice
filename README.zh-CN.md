@@ -1,4 +1,4 @@
-<p align="center"><a href="README.md">English</a> · <b>简体中文</b></p>
+<p align="center"><a href="README.md"><img src="https://img.shields.io/badge/English-8a8a8a?style=for-the-badge" alt="English"></a> <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-c0521c?style=for-the-badge" alt="简体中文（本页）"></a></p>
 
 <p align="center">
   <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><img src="docs/brand/banner.png" alt="场景练习：从你会的第一个词开始，开口说一门新语言" width="100%"></a>
@@ -208,7 +208,7 @@ flowchart LR
 ```bash
 git clone https://github.com/Wh-tjsxi/in-scope-conversation-practice && cd in-scope-conversation-practice
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest -q                    # 375 个测试，无需 GPU
+.venv/bin/python -m pytest -q                    # 378 个测试，无需 GPU
 ```
 
 **3. 在 [Modal](https://modal.com) 上用你自己的 GPU**（一块 L4 唤醒期间约每小时 $0.74；休眠时零成本）：
