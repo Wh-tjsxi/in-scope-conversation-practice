@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>▶&nbsp; Start talking now: free, no sign-up</b></a>
   &nbsp;·&nbsp; English ⇄ 中文 &nbsp;·&nbsp; <a href="#中文简介">中文简介</a>
-  &nbsp;·&nbsp; <a href="#for-engineers-how-its-built">How it's built</a> &nbsp;·&nbsp; <a href="#how-many-learners-it-supports">Capacity</a> &nbsp;·&nbsp; <a href="#how-to-scale-out-and-up">Scaling</a>
+  &nbsp;·&nbsp; <a href="#for-engineers-how-its-built">How it's built</a> &nbsp;·&nbsp; <a href="#how-many-learners-it-supports">Capacity</a> &nbsp;·&nbsp; <a href="#how-to-scale-out-and-up">Scaling</a> &nbsp;·&nbsp; <a href="#run-it-yourself">Run it yourself</a>
 </p>
 
 ---
@@ -225,14 +225,36 @@ flowchart LR
 
 More in [docs/DESIGN.md](docs/DESIGN.md): the scope lock, every scene rule, and the test that proves each.
 
-## Run it
+## Run it yourself
+
+**1. Just try it (0 minutes):** [open the live site](https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run).
+No sign-up.
+
+**2. On your laptop, no GPU (about a minute):** the scope lock, the race and every scene rule run against a stand-in
+model.
 
 ```bash
+git clone https://github.com/Wh-tjsxi/in-scope-conversation-practice && cd in-scope-conversation-practice
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest -q                    # 375 tests, no GPU: the model is a stand-in
+.venv/bin/python -m pytest -q                    # 375 tests, no GPU
+```
 
+**3. Your own GPUs on [Modal](https://modal.com)** (an L4 is about $0.74 an hour while awake; nothing while asleep):
+
+```bash
+pip install modal && modal setup                 # log in to your Modal account
 modal secret create scene-model-token SCENE_MODEL_TOKEN=<a long random string>
-modal deploy deploy/modal_vllm.py                # the API and vLLM in one GPU container; prints the URL
+
+modal deploy deploy/modal_tts.py                 # her voice (one L4); prints its URL
+SCENE_TTS_URL=<that URL> modal deploy deploy/modal_vllm.py   # chat + speech recognition (one L4); prints the API URL
+
+SCENE_API_URL=<the API URL> SCENE_API_TOKEN=<your string> \
+  .venv/bin/uvicorn web.dev_server:site_from_env --factory --port 8080   # then open http://127.0.0.1:8080
+```
+
+The first visit wakes the GPUs: allow 2–7 minutes. Measure it on your own GPU:
+
+```bash
 modal run deploy/modal_bench.py --args "replay"  # the 96-turn test, from Modal's cloud
 modal run deploy/modal_bench.py --args "load --learners 16 --seconds 60"
 ```
