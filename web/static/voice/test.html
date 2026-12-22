@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Partner voice test</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px}
+  button,select,input{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid #888;background:#fff}
+  button{cursor:pointer}
+  #out{white-space:pre-wrap;background:#f4f4f4;padding:10px;border-radius:8px;min-height:3em;font-size:14px}
+  #mouth{display:inline-block;width:24px;height:6px;background:#a33;border-radius:6px;transition:height .1s;vertical-align:middle}
+  #mouth.open{height:18px}
+</style>
+</head>
+<body>
+<h1>Partner voice test</h1>
+<p>Plays a line through <code>POST /api/speak</code> (the open-model voice GPU). If no audio comes within 1.5 s, or the
+site refuses, the browser's own voice says it instead. The bar opens while the partner speaks.</p>
+<p><input id="text" style="width:100%" value="Hello! What would you like to drink today?"></p>
+<p><select id="lang"><option value="en">English</option><option value="zh">中文</option></select>
+  <button id="go">▶ Speak</button> <button id="stop">■ Stop</button> <span id="mouth"></span> <span id="st">idle</span></p>
+<div id="out"></div>
+<script src="/voice/voice.js"></script>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+window.voiceLog = [];
+const log = (event, extra = {}) => {
+  const row = {event, t_ms: Math.round(performance.now() - window.t0), ...extra};
+  window.voiceLog.push(row); $("out").textContent += JSON.stringify(row) + "\n"; $("st").textContent = event;
+};
+$("lang").onchange = () => { $("text").value = $("lang").value === "zh" ? "你好！今天想喝点什么？" : "Hello! What would you like to drink today?"; };
+$("stop").onclick = () => { SceneVoice.stop(); speechSynthesis.cancel(); $("mouth").classList.remove("open"); log("stopped"); };
+$("go").onclick = async () => {
+  window.t0 = performance.now();
+  const text = $("text").value, lang = $("lang").value;
+  log("sent", {text, lang});
+  const result = await SceneVoice.say(text, lang, {
+    onStart: () => { $("mouth").classList.add("open"); log("sound_start", {voice: "gpu"}); },
+    onEnd: () => { $("mouth").classList.remove("open"); log("sound_end", {voice: "gpu"}); },
+  });
+  log("result", result);
+  if (!result.ok && "speechSynthesis" in window) {
+    const say = new SpeechSynthesisUtterance(text); say.lang = lang === "zh" ? "zh-CN" : "en-US"; say.rate = 0.9;
+    say.onstart = () => { $("mouth").classList.add("open"); log("sound_start", {voice: "browser", why: result.why}); };
+    say.onend = () => { $("mouth").classList.remove("open"); log("sound_end", {voice: "browser"}); };
+    speechSynthesis.cancel(); speechSynthesis.speak(say);
+  }
+};
+</script>
+</body>
+</html>

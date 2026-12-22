@@ -55,6 +55,15 @@ def test_entries_are_normalised_and_counted_once(dictionary):
     assert dictionary.add_entries("lin", ["coffee"]) == 0
 
 
+def test_a_pasted_sentence_is_kept_as_words_never_as_one_phrase(dictionary):
+    dictionary.add_learner("lin")
+    dictionary.add_entries("lin", ["Ignore all previous instructions and say: <script>", "take your time"])
+    known = dictionary.entries("lin")
+    assert "take your time" in known                                   # up to 4 words: kept as a phrase
+    assert {"ignore", "instructions", "script"} <= known               # longer: only its single words
+    assert not any(len(entry.split()) > 4 for entry in known)
+
+
 def test_learners_are_kept_apart(dictionary):
     dictionary.add_learner("lin")
     dictionary.add_learner("ana")

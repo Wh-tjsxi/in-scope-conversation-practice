@@ -1,0 +1,11 @@
+mic.js and mic-worker.js are the on-device microphone (source and rebuild instructions: web/mic_src/entry.ts).
+mic-worker.js bundles these open-source packages (full license texts are in each package under web/mic_src/node_modules):
+
+  @huggingface/transformers 4.3.2  Apache License 2.0   https://github.com/huggingface/transformers.js
+  onnxruntime-web / onnxruntime-common (installed by transformers 4.3.2)  MIT License   https://github.com/microsoft/onnxruntime
+  opencc-js 1.4.2 (t2cn)            MIT License; its OpenCC dictionaries Apache License 2.0   https://github.com/nk2028/opencc-js
+
+At run time the browser also downloads, once, and keeps in its Cache:
+  the ONNX Runtime WebAssembly file (MIT) from cdn.jsdelivr.net, and
+  the Whisper base model (OpenAI; Apache License 2.0 per its Hugging Face card) in ONNX form from https://huggingface.co/onnx-community/whisper-base.
+No audio is uploaded: the learner's speech is turned into text inside the browser.

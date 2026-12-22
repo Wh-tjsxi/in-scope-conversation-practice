@@ -1,0 +1,10 @@
+{
+  "name": "scene-practice-mic",
+  "private": true,
+  "description": "Build-only: bundles the on-device microphone (speech to text in the browser) into web/static/mic/ (see entry.ts for the command).",
+  "devDependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "esbuild": "0.24.2",
+    "opencc-js": "1.4.2"
+  }
+}

@@ -3,7 +3,7 @@
 import asyncio
 import time
 
-from web.limits import IDLE_SECONDS, WAKE_SECONDS, Limits, MemoryStore
+from web.limits import IDLE_SECONDS, VOICE_IDLE_SECONDS, VOICE_WAKE_SECONDS, WAKE_SECONDS, Limits, MemoryStore
 
 DAY = 86400
 NOON = 20000 * DAY + 12 * 3600          # a UTC noon
@@ -22,8 +22,8 @@ def limits(guest=(100, 100), signed_in=(100, 100), pool_minutes=1000.0, clock=No
                   clock=clock or Clock())
 
 
-def refuse(limit, visitor="1.2.3.4", signed_in=False, turn=True):
-    return asyncio.run(limit.refuse(visitor, signed_in, turn))
+def refuse(limit, visitor="1.2.3.4", signed_in=False, turn=True, gpu="scene"):
+    return asyncio.run(limit.refuse(visitor, signed_in, turn, gpu))
 
 
 def test_the_per_minute_limit_counts_every_request_and_frees_up_after_a_minute():
@@ -94,6 +94,37 @@ def test_everything_starts_again_at_midnight_utc():
     assert refuse(limit) is None
     assert len(limit._today) == 1                            # yesterday's per-visitor counts are dropped
     assert len(store.data) == 2                              # one pool per UTC day
+
+
+def test_the_voice_gpu_has_its_own_wake_and_tail_but_shares_the_days_pool():
+    clock, store = Clock(), MemoryStore()
+    limit = limits(clock=clock, store=store)
+    key = "pool-" + time.strftime("%Y-%m-%d", time.gmtime(NOON))
+    assert refuse(limit) is None                                         # wakes the scene GPU
+    assert refuse(limit, turn=False, gpu="voice") is None                # the voice GPU is still asleep: its own wake
+    scene, voice = WAKE_SECONDS + IDLE_SECONDS, VOICE_WAKE_SECONDS + VOICE_IDLE_SECONDS
+    assert store.data[key] == {"awake": scene + voice, "until": NOON + scene, "until_voice": NOON + voice}
+    clock.now += 10                                                      # both awake: nothing added
+    assert refuse(limit, turn=False, gpu="voice") is None
+    assert store.data[key]["awake"] == scene + voice
+    clock.now += 1000                                                    # both asleep: a voice line wakes only voice
+    assert refuse(limit, turn=False, gpu="voice") is None
+    assert store.data[key]["awake"] == scene + 2 * voice
+    assert store.data[key]["until"] == NOON + scene
+
+
+def test_voice_lines_never_use_the_days_partner_lines_but_count_per_minute():
+    limit = limits(guest=(3, 1))
+    assert refuse(limit) is None                                         # the one partner line of the day
+    assert refuse(limit, turn=False, gpu="voice") is None
+    assert refuse(limit, turn=False, gpu="voice") is None
+    assert refuse(limit, turn=False, gpu="voice")[0] == "minute"
+
+
+def test_an_exhausted_pool_refuses_the_voice_too():
+    limit = limits(pool_minutes=(WAKE_SECONDS + IDLE_SECONDS) / 60)
+    assert refuse(limit) is None
+    assert refuse(limit, turn=False, gpu="voice")[0] == "pool_day"
 
 
 def test_the_pool_is_kept_in_the_store_so_a_new_container_continues_it():

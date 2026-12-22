@@ -19,7 +19,9 @@ Scenarios (all by default, in this order):
 | `6-zh-word`| local  | canned Chinese line with new word 冰: marked, "+ 冰" lands in My words (page only) | 0         |
 | `3-busy`   | local  | first two `/api/talk` answered 429 (Retry-After 1): busy note, then the reply     | 1         |
 | `4-limit`  | local  | `/api/talk` answered 429 (Retry-After 3600): message shown, no retries            | 0         |
-| `5-speech` | local  | "read aloud" on: `speechSynthesis.speak` gets each line (stubbed; no audio)        | 2         |
+| `5-speech` | local  | "read aloud" on, no voice server (`/api/speak` 404): `speechSynthesis.speak` gets each line (stubbed) | 2 |
+| `7-voice-en`, `7-voice-zh` | local | lines read by the open-model voice (`/api/speak`, voice GPU): requested, played back to back, sound within 1.5 s, face speaking with it; saves `<name>-played.wav` and `<name>-with-audio.mp4` | 2 each + voice |
+| `8-voice-refused`, `8-voice-slow` | local | `/api/speak` 429, or no sound in 1.5 s (mocked): the browser voice says the line; the slow request still finishes (the wake-up) | 0 |
 | `C-login`  | local  | top-right Log in menu links to `/auth/google/start` and `/auth/github/start`       | 0         |
 | `B-public` | public | a guest plays until the 9th line is refused; uses up this address's guest day     | 8 (+1)    |
 

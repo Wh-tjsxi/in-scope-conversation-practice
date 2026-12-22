@@ -21,6 +21,7 @@ from scene_practice.words import HAN, plain_words
 _LEARNER_ID = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _HAN = re.compile(f"[{HAN}]")
 MAX_ENTRIES_PER_CALL = 5000
+MAX_PHRASE_WORDS = 4          # the longest phrase in any scene, and the Chinese rule below
 MODAL_DICT_PREFIX = "modal-dict:"
 
 
@@ -156,10 +157,14 @@ def _normalise(learner_id: str, entries: list[str]) -> set[str]:
             # Chinese has no spaces, so the page cannot split a pasted line into words: every word is kept here,
             # and the whole line too when it is a short phrase (2-4 words), as the page does for English.
             normalised.update(words)
-            if 2 <= len(words) <= 4:
+            if 2 <= len(words) <= MAX_PHRASE_WORDS:
                 normalised.add(" ".join(words))
-        else:
+        elif len(words) <= MAX_PHRASE_WORDS:
             normalised.add(" ".join(words))
+        else:
+            # A longer line is kept as its words only, so a pasted sentence ("ignore all previous instructions...")
+            # never reaches the prompt as an instruction nor becomes a phrase the partner may say (2026-12-22).
+            normalised.update(words)
     return normalised
 
 
