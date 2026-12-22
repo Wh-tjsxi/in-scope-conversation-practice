@@ -24,7 +24,7 @@ WAKE_SECONDS = 121          # a measured cold start (docs/RESULTS.md)
 # the same per second, so they share ONE daily budget: "awake" in the pool is the sum of both GPUs' estimated awake
 # time; each GPU keeps its own "awake until" ("until" for the scene GPU, "until_voice" for the voice GPU).
 VOICE_IDLE_SECONDS = 120    # deploy/modal_tts.py SCALEDOWN_SECONDS
-VOICE_WAKE_SECONDS = 275    # measured 2026-12-21: 274 s from request to first audio byte on a sleeping voice GPU (start + warm-up)
+VOICE_WAKE_SECONDS = 400    # measured 2026-12-22 (voice v2: Qwen with CUDA graphs + Kokoro): 375-379 s to ready in the container, ~6.5 min from the request (proofs/voice/production-v2.md)
 GPUS = {"scene": ("until", WAKE_SECONDS, IDLE_SECONDS), "voice": ("until_voice", VOICE_WAKE_SECONDS, VOICE_IDLE_SECONDS)}
 
 

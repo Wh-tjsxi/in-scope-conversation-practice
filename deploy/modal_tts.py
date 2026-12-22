@@ -1,19 +1,24 @@
 """
-modal_tts.py - the partner's voice: Qwen3-TTS 1.7B CustomVoice served by vLLM-Omni on its own L4 (founder, 2026-12-21),
-separate from the scene GPU (deploy/modal_vllm.py), so a voice wake never slows a partner line.
+modal_tts.py - the partner's voice on its own L4 (founder, 2026-12-21), separate from the scene GPU
+(deploy/modal_vllm.py), so a voice wake never slows a partner line. One container serves both languages.
 
     modal deploy deploy/modal_tts.py          # prints the URL; the website reads it from SCENE_TTS_URL
     modal app stop scene-practice-tts-us      # stop paying
 
     website /api/speak --Bearer token--> [Modal proxy] --> front :8000 (deploy/tts_front.py: token, length cap, hard stop)
-                                                             --> vLLM-Omni :8091 (localhost only) /v1/audio/speech
+                                                             --> English: Kokoro-82M  :8092 (deploy/kokoro_worker.py)
+                                                             --> Mandarin: vLLM-Omni  :8091 /v1/audio/speech (Qwen3-TTS)
 
-POST /speak {text, language: "en" | "zh"} streams raw PCM (s16le, mono, 24 kHz). Each container start launches the
-server, then warms it (1 request, then 8 at once: the first request compiles, ~30 s, measured in
-deploy/modal_tts_eval.py) before taking traffic, so no learner waits on the compile.
+Voices (founder's pick after round 2, proofs/voice/round2.md): SCENE_VOICE_EN = "kokoro:af_heart",
+SCENE_VOICE_ZH = "vivian" (Qwen3-TTS 1.7B CustomVoice, CUDA graphs on: no enforce_eager). Read at deploy time;
+rollback to the Qwen English voice is one env change: SCENE_VOICE_EN=ryan modal deploy deploy/modal_tts.py.
+An engine no voice uses is not started.
 
-Voices: SCENE_VOICE_EN (default "ryan") and SCENE_VOICE_ZH (default "vivian"), read at deploy time. Not chosen yet:
-the founder's listening test is pending. The CustomVoice English speakers (ryan, aiden) are both male.
+Kokoro needs torch 2.5.1 (newer torch broke its spaCy text processing, deploy/modal_tts_eval2.py), which the
+vLLM-Omni image cannot share, so it lives in its own uv venv (/opt/kokoro) and runs as a separate local process on
+the same GPU (82M parameters, ~1 GB with its CUDA context; started after Qwen has reserved its share).
+Each container start launches the engines, then warms them (1 request, then 8 at once, through a copy of the front)
+before taking traffic; GET /health answers 200 only when every engine in use is up.
 """
 
 import os
@@ -28,20 +33,47 @@ REGION = "us"
 MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
 SCALEDOWN_SECONDS = 120
 TTS_PORT = 8091                                     # inside the container only
-VOICES = {"en": os.environ.get("SCENE_VOICE_EN", "ryan"), "zh": os.environ.get("SCENE_VOICE_ZH", "vivian")}
-WARM_LINES = [("en", "Hello! What would you like to drink today?"), ("zh", "你好！今天想喝点什么？")]
+KOKORO_PORT = 8092                                  # inside the container only
+KOKORO_PY = "/opt/kokoro/bin/python"
+VOICES = {"en": os.environ.get("SCENE_VOICE_EN", "kokoro:af_heart"), "zh": os.environ.get("SCENE_VOICE_ZH", "vivian")}
+WARM_LINES = {"en": "Hello! What would you like to drink today? It's a lovely morning.", "zh": "你好！今天想喝点什么？"}
 ROOT = Path(__file__).resolve().parent.parent
 
 image = (
     modal.Image.from_registry("vllm/vllm-omni:v0.34.0").entrypoint([])
+    .apt_install("espeak-ng")                        # Kokoro's English fallback for words not in its dictionary
     .run_commands(f"python3 -c \"from huggingface_hub import snapshot_download as d; d('{MODEL}')\"")
-    .pip_install("httpx")
+    .pip_install("httpx", "uv")
+    .run_commands(
+        "uv venv --seed --python 3.11 /opt/kokoro",
+        f"uv pip install --python {KOKORO_PY} torch==2.5.1 'transformers<5' 'kokoro>=0.9.4' 'misaki[en]' numpy",
+        # downloads the weights, the af_heart voice and spaCy's English model into the image, and fails the build
+        # (on CPU) if Kokoro cannot speak
+        f"{KOKORO_PY} -c \"from kokoro import KPipeline as P; "
+        "print(sum(len(r.audio) for r in P(lang_code='a', repo_id='hexgrad/Kokoro-82M', device='cpu')"
+        "('Hello there. Nice to see you.', voice='af_heart')))\"")
     .env({"HF_HUB_OFFLINE": "1"})                    # weights are in the image: a wake downloads nothing
     .add_local_file(ROOT / "deploy" / "tts_front.py", "/root/tts_front.py")
+    .add_local_file(ROOT / "deploy" / "kokoro_worker.py", "/root/kokoro_worker.py")
 )
 app = modal.App(APP_NAME)
 SECRETS = [modal.Secret.from_name("scene-model-token"),
            modal.Secret.from_dict({"SCENE_VOICE_EN": VOICES["en"], "SCENE_VOICE_ZH": VOICES["zh"]})]
+
+
+def _wait_healthy(name: str, process: subprocess.Popen, url: str, t0: float, limit_s: float) -> None:
+    import httpx
+    while True:
+        if process.poll() is not None:
+            raise RuntimeError(f"{name} exited during start")
+        if time.monotonic() - t0 > limit_s:
+            raise RuntimeError(f"{name} did not start in {limit_s:.0f} s")
+        try:
+            if httpx.get(url + "/health", timeout=2).status_code == 200:
+                return
+        except httpx.HTTPError:
+            pass
+        time.sleep(1)
 
 
 @app.cls(gpu="L4", image=image, secrets=SECRETS, region=REGION, scaledown_window=SCALEDOWN_SECONDS, max_containers=1,
@@ -51,53 +83,63 @@ class Voice:
     @modal.enter()
     def start(self) -> None:
         import importlib.util
+        import sys
+        sys.path.insert(0, "/root")
+        from tts_front import uses_kokoro, uses_qwen
+
+        voices = {"en": os.environ["SCENE_VOICE_EN"], "zh": os.environ["SCENE_VOICE_ZH"]}
+        self.processes = []
+        t0 = time.monotonic()
+        if uses_qwen(voices):
+            # The deploy config ships inside the installed package; found through the package, never by searching.
+            config = Path(importlib.util.find_spec("vllm_omni").origin).parent / "deploy" / "qwen3_tts.yaml"
+            qwen = subprocess.Popen(["vllm", "serve", MODEL, "--omni", "--host", "127.0.0.1", "--port", str(TTS_PORT),
+                                     "--trust-remote-code", "--deploy-config", str(config)])   # CUDA graphs on
+            self.processes.append(qwen)
+            _wait_healthy("vLLM-Omni", qwen, f"http://127.0.0.1:{TTS_PORT}", t0, 12 * 60)
+            print(f"voice: qwen up after {time.monotonic() - t0:.1f} s", flush=True)
+        if uses_kokoro(voices):                       # after Qwen, which sizes its memory from what is free
+            kokoro = subprocess.Popen([KOKORO_PY, "/root/kokoro_worker.py", "--port", str(KOKORO_PORT)])
+            self.processes.append(kokoro)
+            _wait_healthy("Kokoro", kokoro, f"http://127.0.0.1:{KOKORO_PORT}", time.monotonic(), 3 * 60)
+            print(f"voice: kokoro up after {time.monotonic() - t0:.1f} s", flush=True)
+        self._warm(voices)
+        print(f"voice: warm after {time.monotonic() - t0:.1f} s", flush=True)
+
+    def _warm(self, voices: dict) -> None:
+        """1 line per language (compiles / loads), then 8 at once, through a throwaway copy of the real front."""
+        import asyncio
 
         import httpx
+        from tts_front import create_front
 
-        t0 = time.monotonic()
-        # The deploy config ships inside the installed package; found through the package, never by searching files.
-        config = Path(importlib.util.find_spec("vllm_omni").origin).parent / "deploy" / "qwen3_tts.yaml"
-        command = ["vllm", "serve", MODEL, "--omni", "--host", "127.0.0.1", "--port", str(TTS_PORT),
-                   "--trust-remote-code", "--stage-overrides", '{"0":{"enforce_eager":true},"1":{"enforce_eager":true}}',
-                   "--deploy-config", str(config)]
-        self.server = subprocess.Popen(command)
-        url = f"http://127.0.0.1:{TTS_PORT}"
-        while True:
-            if self.server.poll() is not None:
-                raise RuntimeError("vLLM-Omni exited during start")
-            if time.monotonic() - t0 > 12 * 60:
-                raise RuntimeError("vLLM-Omni did not start in 12 minutes")
-            try:
-                if httpx.get(url + "/health", timeout=2).status_code == 200:
-                    break
-            except httpx.HTTPError:
-                pass
-            time.sleep(1)
-        print(f"voice: server up after {time.monotonic() - t0:.1f} s", flush=True)
+        token = "warm-up"
+        front = create_front(f"http://127.0.0.1:{TTS_PORT}", token, voices,
+                             kokoro_upstream=f"http://127.0.0.1:{KOKORO_PORT}")
 
-        def one(language: str, text: str, read_timeout: float) -> None:
-            body = {"input": text, "voice": VOICES[language], "language": {"en": "English", "zh": "Chinese"}[language],
-                    "response_format": "pcm", "stream": True, "stream_format": "audio"}
-            with httpx.stream("POST", url + "/v1/audio/speech", json=body,
-                              timeout=httpx.Timeout(read_timeout, connect=5)) as answer:
-                answer.raise_for_status()
-                for _ in answer.iter_bytes():
-                    pass
-
-        from concurrent.futures import ThreadPoolExecutor
-        one(*WARM_LINES[0], 240)                      # compiles; at least 60 s read timeout
-        with ThreadPoolExecutor(8) as pool:
-            list(pool.map(lambda i: one(*WARM_LINES[i % 2], 120), range(8)))
-        print(f"voice: warm after {time.monotonic() - t0:.1f} s", flush=True)
+        async def run() -> None:
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=front), base_url="http://front",
+                                         headers={"Authorization": f"Bearer {token}"}, timeout=240) as client:
+                async def one(language: str) -> None:
+                    answer = await client.post("/speak", json={"text": WARM_LINES[language], "language": language})
+                    if answer.status_code != 200 or not answer.content:
+                        raise RuntimeError(f"warm-up {language}: {answer.status_code} {answer.text[:300]}")
+                for language in WARM_LINES:
+                    await one(language)
+                await asyncio.gather(*(one(list(WARM_LINES)[i % 2]) for i in range(8)))
+                health = await client.get("/health")
+                if health.status_code != 200:
+                    raise RuntimeError(f"not healthy after warm-up: {health.text[:300]}")
+        asyncio.run(run())
 
     @modal.asgi_app()
     def web(self):
-        import sys
-        sys.path.insert(0, "/root")
         from tts_front import create_front
         return create_front(f"http://127.0.0.1:{TTS_PORT}", os.environ["SCENE_MODEL_TOKEN"],
-                            {"en": os.environ["SCENE_VOICE_EN"], "zh": os.environ["SCENE_VOICE_ZH"]})
+                            {"en": os.environ["SCENE_VOICE_EN"], "zh": os.environ["SCENE_VOICE_ZH"]},
+                            kokoro_upstream=f"http://127.0.0.1:{KOKORO_PORT}")
 
     @modal.exit()
     def stop(self) -> None:
-        self.server.terminate()
+        for process in self.processes:
+            process.terminate()
