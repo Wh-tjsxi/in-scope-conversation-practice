@@ -253,6 +253,11 @@ def test_the_site_passes_a_turn_on_with_the_token_and_streams_the_answer_back():
     assert request.headers["content-type"] == TURN_TYPE and request.read() == body()
 
 
+def test_the_site_asks_the_hosting_proxy_not_to_compress_the_turn_so_it_arrives_piece_by_piece():
+    answer = site_turn(site()[0])           # Modal's proxy zstd-compresses this type and holds the stream to its end
+    assert answer.headers["content-encoding"] == "identity" and answer.headers["cache-control"] == "no-store"
+
+
 @pytest.mark.parametrize("learner, content, content_type, status", [
     ("lin", body(audio=wav(18)), TURN_TYPE, 413),                    # over the site's cap (16 s: the API's 413)
     ("lin", body(), "audio/wav", 415),
