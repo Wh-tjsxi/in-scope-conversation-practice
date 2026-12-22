@@ -36,6 +36,7 @@ MARGIN = 3.0
 EXTRA_SECONDS = 2.0
 WALL_EXTRA_S = 10.0               # generation runs faster than real time; this is only a backstop
 MAX_TEXT = 500                    # characters; partner lines are one or two sentences
+KEEPALIVE_S = 300.0
 SAMPLE_RATE = 24000
 LANGUAGES = {"en": "English", "zh": "Chinese"}
 KOKORO_LANG_CODES = {"en": "a", "zh": "z"}    # Kokoro's American English / Mandarin pipelines
@@ -120,8 +121,10 @@ def create_front(upstream: str, token: str, voices: dict[str, str],
     if not token:
         raise ValueError("a token is required")
     timeout = httpx.Timeout(60, connect=5)
-    qwen = httpx.AsyncClient(base_url=upstream, timeout=timeout, transport=transport)
-    kokoro = httpx.AsyncClient(base_url=kokoro_upstream, timeout=timeout, transport=transport)
+    # Connections to the engines stay open between lines (httpx closes idle ones after 5 s by default).
+    keep = httpx.Limits(keepalive_expiry=KEEPALIVE_S)
+    qwen = httpx.AsyncClient(base_url=upstream, timeout=timeout, transport=transport, limits=keep)
+    kokoro = httpx.AsyncClient(base_url=kokoro_upstream, timeout=timeout, transport=transport, limits=keep)
     engines = {language: engine_for(voices[language], qwen, kokoro) for language in LANGUAGES}
     front = FastAPI(title="Scene practice voice")
 
@@ -149,6 +152,7 @@ def create_front(upstream: str, token: str, voices: dict[str, str],
         language = data.get("language") if isinstance(data, dict) else None
         if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT or language not in LANGUAGES:
             return JSONResponse({"detail": f"need text (1-{MAX_TEXT} characters) and language en or zh"}, 422)
+        received = clock()
         try:
             answer = await engines[language].open(text, language)
         except httpx.HTTPError as problem:
@@ -159,7 +163,8 @@ def create_front(upstream: str, token: str, voices: dict[str, str],
             return JSONResponse({"detail": f"voice model answered {answer.status_code}: {detail}"}, 502)
         rate = int(answer.headers.get("x-audio-sample-rate", SAMPLE_RATE))
         cap_s = audio_cap_seconds(text)
-        return StreamingResponse(_guarded(answer, int(cap_s * rate) * 2, cap_s + WALL_EXTRA_S, clock),
+        return StreamingResponse(_guarded(answer, int(cap_s * rate) * 2, cap_s + WALL_EXTRA_S, clock,
+                                          f"voice {language}", received),
                                  media_type="audio/pcm", headers={"x-audio-sample-rate": str(rate),
                                                                   "cache-control": "no-store"})
 
@@ -167,9 +172,12 @@ def create_front(upstream: str, token: str, voices: dict[str, str],
 
 
 async def _guarded(answer: httpx.Response, max_bytes: int, max_wall_s: float,
-                   clock: Callable[[], float]) -> AsyncIterator[bytes]:
-    """The upstream PCM, in whole 16-bit samples, cut at max_bytes or after max_wall_s; a WAV header is dropped."""
+                   clock: Callable[[], float], label: str = "voice", received: float | None = None) -> AsyncIterator[bytes]:
+    """The upstream PCM, in whole 16-bit samples, cut at max_bytes or after max_wall_s; a WAV header is dropped.
+    Logs one line of timings per request (never the text, never audio)."""
     start, sent, carry, first = clock(), 0, b"", True
+    received = start if received is None else received
+    first_ms = None
     try:
         async for chunk in answer.aiter_raw():
             if first and (carry + chunk)[:4] == b"RIFF":
@@ -183,6 +191,8 @@ async def _guarded(answer: httpx.Response, max_bytes: int, max_wall_s: float,
                 chunk, carry = chunk[:-1], chunk[-1:]
             chunk = chunk[:max(0, max_bytes - sent)]
             if chunk:
+                if first_ms is None:
+                    first_ms = int((clock() - received) * 1000)
                 sent += len(chunk)
                 yield chunk
             if sent >= max_bytes or clock() - start > max_wall_s:
@@ -190,3 +200,5 @@ async def _guarded(answer: httpx.Response, max_bytes: int, max_wall_s: float,
                 break
     finally:
         await answer.aclose()
+        print(f"{label}: first audio {first_ms} ms, total {int((clock() - received) * 1000)} ms, {sent} bytes",
+              flush=True)

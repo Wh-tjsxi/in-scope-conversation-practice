@@ -40,6 +40,13 @@ TOO_MUCH_TEXT = "That's too much text at once: 20,000 characters at most. 文字
 AUDIO_TYPES = ("audio/wav", "audio/x-wav", "audio/wave")
 MAX_AUDIO_BYTES = 15 * 16000 * 2 + 1024        # 15 s of 16 kHz mono 16-bit, plus room for the WAV header
 TOO_LONG_AUDIO = "That's too long: 15 seconds at most. 太长了：最多 15 秒。"
+# A whole spoken turn (POST /api/learners/{id}/turn): one JSON line (the conversation so far), then the WAV. The same
+# limits as the API's (scene_practice/app.py TURN_TYPE, MAX_TURN_JSON; a test keeps them equal).
+TURN_TYPE = "application/x-scene-turn"
+MAX_TURN_JSON = 80_000
+# Connections to the GPUs stay open between lines (httpx closes idle ones after 5 s; a learner speaks every ~10 s), so
+# a line does not pay a new TLS handshake.
+KEEPALIVE_S = 300.0
 
 
 REGIONS = ("us", "eu", "ap")
@@ -64,11 +71,13 @@ def create_site(api_url: str, token: str, transport: httpx.AsyncBaseTransport | 
     if not token:
         raise ValueError("an API token is required")
     urls = {"": api_url, **{name: url for name, url in (region_urls or {}).items() if name in REGIONS and url}}
+    keep = httpx.Limits(keepalive_expiry=KEEPALIVE_S)
     clients = {name: httpx.AsyncClient(base_url=url.rstrip("/"), headers={"Authorization": f"Bearer {token}"},
-                                       timeout=WAKE_SECONDS, follow_redirects=True, transport=transport)
+                                       timeout=WAKE_SECONDS, follow_redirects=True, transport=transport, limits=keep)
                for name, url in urls.items()}
     voice = httpx.AsyncClient(base_url=tts_url.rstrip("/"), headers={"Authorization": f"Bearer {token}"},
-                              timeout=WAKE_SECONDS, follow_redirects=True, transport=transport) if tts_url else None
+                              timeout=WAKE_SECONDS, follow_redirects=True, transport=transport,
+                              limits=keep) if tts_url else None
     site = FastAPI(title="Scene practice")
     allowance = {"guest": limits.tiers[False][1], "signed_in": limits.tiers[True][1]} if limits else None
     add_auth_routes(site, auth, httpx.AsyncClient(timeout=15, transport=auth_transport), allowance)
@@ -147,6 +156,51 @@ def create_site(api_url: str, token: str, transport: httpx.AsyncBaseTransport | 
         headers = {"Retry-After": answer.headers["retry-after"]} if "retry-after" in answer.headers else None
         return Response(answer.content, answer.status_code, media_type=answer.headers.get("content-type"), headers=headers)
 
+    @site.post("/api/learners/{learner_id}/turn")
+    async def spoken_turn(learner_id: str, request: Request) -> Response:
+        """A whole spoken turn in ONE request (scene_practice/app.py POST /learners/{id}/turn): the clip and the
+        conversation so far go to the scene GPU, which hears it, answers, and asks the voice GPU itself; the answer
+        (JSON lines, then the voice as PCM) streams back through here. Only this learner's own id; counts as one
+        partner line, per minute, and toward the daily pool on both GPUs. The audio is passed on in memory, never kept."""
+        if re.fullmatch(LEARNER, learner_id) is None:
+            return JSONResponse({"detail": "need a learner id"}, 422)
+        if request.headers.get("content-type", "").split(";")[0].strip().lower() != TURN_TYPE:
+            return JSONResponse({"detail": f"send {TURN_TYPE}"}, 415)
+        limit = MAX_AUDIO_BYTES + MAX_TURN_JSON
+        if int(request.headers.get("content-length") or 0) > limit:
+            return JSONResponse({"detail": TOO_LONG_AUDIO}, 413)
+        body = bytearray()
+        async for part in request.stream():
+            body += part
+            if len(body) > limit:
+                return JSONResponse({"detail": TOO_LONG_AUDIO}, 413)
+        who = account_of(request, auth)
+        _, problem = _check_owner(f"learners/{learner_id}/turn", b"", who, reserve=auth is not None)
+        if problem:
+            return JSONResponse({"detail": problem}, 403)
+        if limits is not None:
+            refused = await limits.refuse(who["account"] if who else _address(request), who is not None,
+                                          turn=True, gpu=("scene", "voice") if voice is not None else "scene")
+            if refused:
+                reason, seconds = refused
+                key = "visitor_day_account" if reason == "visitor_day" and who else reason
+                return JSONResponse({"detail": REFUSALS[key], "limit": reason}, 429, headers={"Retry-After": str(seconds)})
+        api = clients.get(request.headers.get("x-scene-region", ""), clients[""])
+        try:
+            answer = await api.send(api.build_request("POST", f"/learners/{learner_id}/turn", content=bytes(body),
+                                                      headers={"Content-Type": TURN_TYPE}), stream=True)
+        except httpx.HTTPError as problem:
+            return JSONResponse({"detail": f"the practice server could not be reached: {type(problem).__name__}"}, 502)
+        finally:
+            body.clear()
+        if answer.status_code != 200:
+            content = await answer.aread()
+            await answer.aclose()
+            headers = {"Retry-After": answer.headers["retry-after"]} if "retry-after" in answer.headers else None
+            return Response(content, answer.status_code, media_type=answer.headers.get("content-type"), headers=headers)
+        return StreamingResponse(answer.aiter_raw(), media_type=TURN_TYPE, background=BackgroundTask(answer.aclose),
+                                 headers={"cache-control": "no-store"})
+
     @site.api_route("/api/{path:path}", methods=["GET", "POST"])
     async def pass_on(path: str, request: Request) -> Response:
         route = f"{request.method} /{path}"
@@ -194,7 +248,7 @@ def _check_owner(path: str, body: bytes, who: dict | None, reserve: bool) -> tup
     may not use an account's id (reserve: only when sign-in exists). Returns the body to send on (re-encoded when it
     was read, so the API sees exactly what was checked) and a problem, if any."""
     ids = []
-    if match := re.fullmatch(rf"learners/({LEARNER})/(entries|material|targets|hear)", path):
+    if match := re.fullmatch(rf"learners/({LEARNER})/(entries|material|targets|hear|turn)", path):
         ids.append(match[1])
     if path in ("learners", "talk"):
         try:

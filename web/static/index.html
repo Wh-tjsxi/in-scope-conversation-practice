@@ -933,22 +933,32 @@ function face(how, ...args) {
 
 // Read aloud: the partner's open-model voice (/api/speak, played by /voice/voice.js); if it is refused, fails, or sends
 // no sound within 1.5 s (its GPU wakes slowly; that request keeps waking it), the browser's own voice says the line.
+// spoken: a spoken turn's voice ({audio: {reader, rate} | null, why}): its audio came with the line and plays at once;
+// "slow"/"warming"/"error" (the server already tried the voice GPU) go straight to the browser's voice; "off" (no voice
+// on the server) asks /api/speak as a typed line does.
 let lineNo = 0;
-async function miaSays(text, newWords, targetWords, meanings) {
+async function miaSays(text, newWords, targetWords, meanings, spoken) {
   const bubble = $("bubble");
   bubble.classList.remove("waiting"); bubble.replaceChildren(markedLine(text, newWords, targetWords, meanings));
   $("mia").classList.add("talking");
   const quiet = () => $("mia").classList.remove("talking");
   const n = ++lineNo;
   if ("speechSynthesis" in window) speechSynthesis.cancel();
-  if ($("speak").checked && window.SceneVoice) {
+  const ownVoice = !spoken || spoken.audio || spoken.why === "off";
+  if ($("speak").checked && window.SceneVoice && ownVoice) {
     const voiced = SceneVoice.utterance();      // its "start"/"end" follow the real audio, for the face's mouth
-    const result = await SceneVoice.say(text, PAIRS[pair].voice.slice(0, 2), {
+    const hooks = {
       onStart: () => { face("speak", text, voiced); voiced.dispatchEvent(new Event("start")); },
       onEnd: () => { voiced.dispatchEvent(new Event("end")); quiet(); },
-    }).catch(() => ({ok: false}));
+    };
+    const result = await (spoken && spoken.audio ? SceneVoice.play(spoken.audio.reader, spoken.audio.rate, hooks)
+                                                 : SceneVoice.say(text, PAIRS[pair].voice.slice(0, 2), hooks))
+      .catch(() => ({ok: false}));
     if (result.ok || n !== lineNo) return;
-  } else if (window.SceneVoice) SceneVoice.stop();
+  } else {
+    if (window.SceneVoice) SceneVoice.stop();
+    if (spoken && spoken.audio) spoken.audio.reader.cancel().catch(() => {});   // read aloud is off: drop the audio
+  }
   if ($("speak").checked && "speechSynthesis" in window) {
     const say = new SpeechSynthesisUtterance(text); say.lang = PAIRS[pair].voice; say.rate = 0.9; say.onend = quiet;
     face("speak", text, say);
@@ -1059,6 +1069,10 @@ $("start").onclick = () => safely(async () => {
 // rather than after an undo pause keeps every turn as fast as a typed one; a mis-heard line is the exception.
 let takeBack = null;          // the AbortController of the partner turn in progress
 function sendLine(text, spoken) {
+  learnerSays(text, spoken);
+  safely(partnerTurn);
+}
+function learnerSays(text, spoken) {
   conversation.push({who: "learner", text});
   const item = addToLog("learner", text, {});
   if (spoken) {
@@ -1075,7 +1089,43 @@ function sendLine(text, spoken) {
     };
     item.append(fix);
   }
-  safely(partnerTurn);
+}
+
+// A spoken line in ONE request (/speak/turn.js): heard, answered and voiced on the server; the learner's line shows
+// (with "Fix") as soon as it is heard, the partner's line and voice follow in the same answer. Resolves "fallback" when
+// this site has no spoken turns (the caller then uses /hear + /talk), else "done" (errors are shown by safely()).
+let spokenTurns = true;
+function sendSpoken(wav, turnModule) {
+  return new Promise((resolve) => safely(async () => {
+    if (!awake) { busy(true, t("waking")); await api("GET", "/health"); awake = true; }
+    await ensureLearner();
+    busy(true, "…");
+    const pending = takeBack = new AbortController();
+    let result;
+    try {
+      result = await turnModule.spokenTurn({learner, region, sceneId: sceneId(), conversation: [...conversation], wav,
+        signal: pending.signal, onWait: () => busy(true, t("serverBusy")),
+        onHeard: (text) => { if (text) learnerSays(text.slice(0, 300), true); }});
+    } catch (e) {
+      if (e.status === 404 || e.status === 405) { spokenTurns = false; resolve("fallback"); return; }
+      throw e;
+    } finally {
+      if (takeBack === pending) takeBack = null;
+      for (const fix of $("log").querySelectorAll(".said .fix")) fix.remove();   // too late to take a line back now
+    }
+    resolve("done");
+    if (!result.heard) { $("practiceMsg").textContent = t("talkNothing"); return; }
+    const turn = result.turn, times = result.times;
+    window.dispatchEvent(new CustomEvent("speak:turn", {detail: {heard: result.heard, line: turn.line, times,
+      hearing: result.hearing, voice: result.voice || null, why: result.why, turn_ms: turn.turn_ms, api_ms: turn.api_ms}}));
+    conversation.push({who: "partner", text: turn.line});
+    if (turn.learned?.length) learnedWords(turn.learned);
+    const targetWords = turn.target_words || [];
+    addToLog("partner", turn.line, {newWords: turn.new_words, targetWords, meanings: turn.meanings,
+                                     ms: times.turn - times.sent, source: turn.source});
+    miaSays(turn.line, turn.new_words, targetWords, turn.meanings, {audio: result.audio, why: result.why});
+    if (turn.ended) askToSignUp();
+  }).finally(() => resolve("done")));
 }
 function showTyping(text) {
   $("sayForm").hidden = false; $("orType").hidden = true;
@@ -1222,6 +1272,7 @@ try {
 const talkBtn = document.getElementById("talk"), note = document.getElementById("practiceMsg");
 try {
   const speak = await import("/speak/speak.js");
+  const turnModule = import("/speak/turn.js").catch(() => null);      // null: spoken turns off, /hear + /talk
   const say = (key, values) => { note.className = "msg"; note.textContent = t(key, values); };
   const label = (key, values) => { document.getElementById("talkLabel").textContent = t(key, values); };
   const transcriber = speak.makeTranscriber(speak.speechSetting(), {
@@ -1254,6 +1305,15 @@ try {
     window.dispatchEvent(new CustomEvent("speak:stopped", {detail: {seconds: clip.seconds}}));
     if (clip.seconds < 0.3 || clip.peak < 0.01) { label("talk"); say("talkNothing"); return; }
     hearing = true; talkBtn.disabled = true; label("talkHearing");
+    // On our GPU: the whole turn in one request (/speak/turn.js); an older site without it: /hear, then /talk.
+    const oneRequest = transcriber.name === "server" && spokenTurns && await turnModule;
+    if (oneRequest) {
+      let how;
+      try { how = await sendSpoken(clip.wav, oneRequest); }
+      finally { hearing = false; label("talk"); }
+      if (how !== "fallback") return;
+      hearing = true; talkBtn.disabled = true; label("talkHearing");
+    }
     let text = "";
     try { text = await transcriber.transcribe(clip.wav, PAIRS[pair].lang); }
     catch (e) { note.className = "msg bad"; note.textContent = t("talkFail") + e.message; }

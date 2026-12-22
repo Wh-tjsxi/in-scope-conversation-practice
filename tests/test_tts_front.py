@@ -164,3 +164,28 @@ def test_the_kokoro_trimmer_drops_outer_silence_and_keeps_pauses_between_sentenc
     assert t.push(pcm(0, 0)) == b""                                       # an all-silent segment is held
     assert t.push(pcm(0, 2000, 0)) == pcm(5, 0, 0, 0, 0, 2000)            # the held pause is sent before speech
     assert t.held == pcm(0)                                               # the last tail is never sent
+
+
+def test_kokoro_pipelines_are_built_once_and_shared_by_every_connection_thread():
+    import threading
+
+    from deploy.kokoro_worker import PipelinePool
+
+    built = []
+    pool = PipelinePool(lambda code: built.append(code) or f"{code}{len(built)}")
+    used = []
+
+    def speak():                                           # each connection is its own thread in the worker
+        with pool.lend("a") as pipeline:
+            used.append(pipeline)
+    for _ in range(3):
+        thread = threading.Thread(target=speak)
+        thread.start()
+        thread.join()
+    assert built == ["a"] and used == ["a1"] * 3           # one line after another: the same pipeline, built once
+    with pool.lend("a") as first, pool.lend("a") as second:
+        assert (first, second) == ("a1", "a2")             # two lines at once: a second one is built
+    with pool.lend("z") as other:
+        assert other == "z3"                               # per language
+    with pool.lend("a") as again:
+        assert again in ("a1", "a2") and built == ["a", "a", "z"]

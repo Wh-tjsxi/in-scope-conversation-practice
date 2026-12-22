@@ -13,16 +13,23 @@ over 127.0.0.1 like the Qwen server.
 Kokoro yields one segment per sentence chunk and pads each with silence (~0.7 s per English clip, proofs/voice/round2.md):
 each segment is sent as soon as it is ready, the silence before the first and after the last is dropped (40 dB below
 the segment's peak), and the silence between segments is kept (a natural pause).
-Only the standard library is needed to import this file (the trimmer is tested locally); kokoro/numpy load in main().
+Text pipelines (Kokoro's G2P + spaCy, ~1 s to build) are kept in ONE pool shared by every connection (PipelinePool):
+the server starts a thread per connection, and the front's connections come and go, so a pipeline per thread was rebuilt
+on almost every line spoken after a pause (2026-12-22: first byte ~270 ms back to back, 1.2-1.5 s in the page).
+Only the standard library is needed to import this file (the trimmer and the pool are tested locally); kokoro/numpy
+load in main().
 """
 
 import argparse
 import json
 import math
+import queue
 import sys
 import threading
 from array import array
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from typing import Any, Callable, Iterator
 
 RATE = 24000
 THRESHOLD_DB = -40.0
@@ -59,6 +66,28 @@ class SilenceTrimmer:
         return out
 
 
+class PipelinePool:
+    """Built pipelines per language code, shared by all threads; one is lent to one request at a time (a pipeline's
+    text processing is not known to be thread-safe) and comes back for the next. A new one is built only when every
+    built one is busy, so the pool grows to the most lines ever spoken at once and stays that size."""
+
+    def __init__(self, build: Callable[[str], Any]):
+        self.build, self.idle, self.lock = build, {}, threading.Lock()
+
+    @contextmanager
+    def lend(self, lang_code: str) -> Iterator[Any]:
+        with self.lock:
+            idle = self.idle.setdefault(lang_code, queue.SimpleQueue())
+        try:
+            pipeline = idle.get_nowait()
+        except queue.Empty:
+            pipeline = self.build(lang_code)
+        try:
+            yield pipeline
+        finally:
+            idle.put(pipeline)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--port", type=int, default=8092)
@@ -69,13 +98,7 @@ def main() -> None:
     from kokoro import KModel, KPipeline
 
     model = KModel(repo_id="hexgrad/Kokoro-82M").to("cuda" if torch.cuda.is_available() else "cpu").eval()
-    local = threading.local()                             # one text pipeline per thread, one shared model
-
-    def pipeline(lang_code: str):
-        pipes = local.__dict__.setdefault("pipes", {})
-        if lang_code not in pipes:
-            pipes[lang_code] = KPipeline(lang_code=lang_code, repo_id="hexgrad/Kokoro-82M", model=model)
-        return pipes[lang_code]
+    pipelines = PipelinePool(lambda lang_code: KPipeline(lang_code=lang_code, repo_id="hexgrad/Kokoro-82M", model=model))
 
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
@@ -100,7 +123,21 @@ def main() -> None:
             try:
                 data = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))))
                 text, voice, lang_code = data["text"], data["voice"], data["lang_code"]
-                segments = pipeline(lang_code)(text, voice=voice)
+            except Exception as problem:                  # noqa: BLE001 - a bad request is answered, not fatal
+                return self._reply(400, {"detail": f"{type(problem).__name__}: {problem}"[:300]})
+            lent = pipelines.lend(lang_code)
+            try:
+                pipeline = lent.__enter__()
+            except Exception as problem:                  # noqa: BLE001 - e.g. an unknown language code
+                return self._reply(400, {"detail": f"{type(problem).__name__}: {problem}"[:300]})
+            try:
+                self._stream(pipeline, text, voice)
+            finally:
+                lent.__exit__(None, None, None)
+
+        def _stream(self, pipeline, text: str, voice: str) -> None:
+            try:
+                segments = pipeline(text, voice=voice)
             except Exception as problem:                  # noqa: BLE001 - a bad request is answered, not fatal
                 return self._reply(400, {"detail": f"{type(problem).__name__}: {problem}"[:300]})
             self.send_response(200)

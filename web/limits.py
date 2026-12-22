@@ -72,10 +72,11 @@ class Limits:
         return time.strftime("%Y-%m-%d", time.gmtime(now))
 
     async def refuse(self, visitor: str, signed_in: bool = False, turn: bool = True,
-                     gpu: str = "scene") -> tuple[str, int] | None:
+                     gpu: str | tuple[str, ...] = "scene") -> tuple[str, int] | None:
         """None to let the request through (and count it); else (reason, seconds to wait). turn=False (a request that
         is not a partner line, e.g. saving words): counts per minute and toward the pool, not toward the day's turns.
-        gpu: which GPU the request wakes or keeps awake ("scene" or "voice"); both draw on the same pool."""
+        gpu: which GPU(s) the request wakes or keeps awake ("scene", "voice", or both for a spoken turn, which uses
+        both); all draw on the same pool."""
         now = self.clock()
         day = self._day(now)
         if any(key[0] != day for key in self._today):  # a new UTC day: forget yesterday's counts
@@ -93,14 +94,15 @@ class Limits:
             pool = await self.store.get(f"pool-{day}") or {"awake": 0.0, "until": 0.0}
             if pool["awake"] >= self.pool_seconds:
                 return "pool_day", _to_midnight(now)
-            field, wake, idle = GPUS[gpu]
-            until = pool.get(field, 0.0)
-            if now >= until:                           # this GPU is asleep: this request wakes it
-                added, until = wake + idle, now + wake + idle
-            else:                                      # awake: the idle tail moves on
-                end = now + idle
-                added, until = max(0.0, end - until), max(end, until)
-            pool = {**pool, "awake": pool["awake"] + added, field: until}
+            for name in (gpu,) if isinstance(gpu, str) else gpu:
+                field, wake, idle = GPUS[name]
+                until = pool.get(field, 0.0)
+                if now >= until:                       # this GPU is asleep: this request wakes it
+                    added, until = wake + idle, now + wake + idle
+                else:                                  # awake: the idle tail moves on
+                    end = now + idle
+                    added, until = max(0.0, end - until), max(end, until)
+                pool = {**pool, "awake": pool["awake"] + added, field: until}
             await self.store.put(f"pool-{day}", pool)
         recent.append(now)
         if turn:
