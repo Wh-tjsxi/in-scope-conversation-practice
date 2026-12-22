@@ -580,6 +580,8 @@ function t(key, values = {}) {
 function applyTexts() {
   document.documentElement.lang = PAIRS[pair].ui === "zh" ? "zh-CN" : "en";
   for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
+  document.querySelector("footer.foot a").href = "https://github.com/Wh-tjsxi/in-scope-conversation-practice" +
+    (PAIRS[pair].ui === "zh" ? "/blob/main/README.zh-CN.md#写给工程师它是怎么做出来的" : "#for-engineers-how-its-built");
   for (const option of $("region").options) option.textContent = t(option.value);
   for (const node of document.querySelectorAll(".pname")) node.textContent = PAIRS[pair].partner;
   $("pair").value = pair; $("region").value = region;

@@ -1,10 +1,12 @@
+<p align="center"><a href="README.md"><img src="https://img.shields.io/badge/English-c0521c?style=for-the-badge" alt="English (this page)"></a> <a href="README.zh-CN.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-8a8a8a?style=for-the-badge" alt="简体中文"></a></p>
+
 <p align="center">
   <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><img src="docs/brand/banner.png" alt="Scene practice: speak a new language from your very first words" width="100%"></a>
 </p>
 
 <p align="center">
   <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>▶&nbsp; Start talking now: free, no sign-up</b></a>
-  &nbsp;·&nbsp; English ⇄ 中文 &nbsp;·&nbsp; <a href="#中文简介">中文简介</a>
+  &nbsp;·&nbsp; English ⇄ 中文 &nbsp;·&nbsp; <a href="README.zh-CN.md">中文版</a>
   &nbsp;·&nbsp; <a href="#for-engineers-how-its-built">How it's built</a> &nbsp;·&nbsp; <a href="#how-many-learners-it-supports">Capacity</a> &nbsp;·&nbsp; <a href="#how-to-scale-out-and-up">Scaling</a> &nbsp;·&nbsp; <a href="#run-it-yourself">Run it yourself</a>
 </p>
 
@@ -66,13 +68,7 @@ it's ready, your browser reads her lines. After that, replies are quick.
 <a id="中文简介"></a>
 ## 中文简介
 
-**会背单词，却开不了口？** 走进 Mia 的咖啡店，开口点一杯咖啡。她用声音回答你，而且**只用你已经认识的词**。遇到新词，
-意思就写在下面，**点一下就加入你的单词本**。也可以上传课本的文字、PDF 或照片，她会用你这一课的词和你练习。
-免费，不用注册，每天 30 句。
-
-<p align="center">
-  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>▶&nbsp; 现在开口练习</b></a>
-</p>
+完整中文版 README：[README.zh-CN.md](README.zh-CN.md)。
 
 ---
 
@@ -236,7 +232,7 @@ model.
 ```bash
 git clone https://github.com/Wh-tjsxi/in-scope-conversation-practice && cd in-scope-conversation-practice
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest -q                    # 375 tests, no GPU
+.venv/bin/python -m pytest -q                    # 378 tests, no GPU
 ```
 
 **3. Your own GPUs on [Modal](https://modal.com)** (an L4 is about $0.74 an hour while awake; nothing while asleep):
