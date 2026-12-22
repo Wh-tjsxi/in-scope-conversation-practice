@@ -14,6 +14,8 @@ every line is checked twice: against the level list alone ("strict") and against
 
 import argparse
 import json
+import random
+import re
 import sys
 from collections import Counter
 from dataclasses import replace
@@ -50,12 +52,13 @@ def main() -> None:
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--new-scene-words-from", type=int, default=10**12,
                         help="first result-file stamp whose run was deployed with ADDED_SCENE_WORDS")
+    parser.add_argument("--glob", default="**/*.jsonl", help="which result files under bench/results (e.g. 'capacity/*')")
     args = parser.parse_args()
     current = load_scene(HERE.parent / "scenes", "coffee")
     before = replace(current, scene_words=tuple(w for w in current.scene_words if w not in ADDED_SCENE_WORDS))
     learners = {level: set(entries) for level, entries in
                 json.loads((HERE / "learners.json").read_text(encoding="utf-8")).items()}
-    files = sorted(p for p in (HERE / "results").rglob("*.jsonl") if not p.name.startswith("tts-"))
+    files = sorted(p for p in (HERE / "results").glob(args.glob) if p.suffix == ".jsonl" and not p.name.startswith("tts-"))
 
     by_source = Counter()
     report = {"scene": {"max_new_words": current.max_new_words, "max_new_percent": current.max_new_percent,
@@ -64,7 +67,8 @@ def main() -> None:
               "files": [], "violations": [], "explained_by_extra_words": [], "with_new_words": []}
     totals = Counter()
     for path in files:
-        scene = current if int(path.stem.rsplit("-", 1)[-1]) >= args.new_scene_words_from else before
+        stamp = path.stem.rsplit("-", 1)[-1]          # no stamp (a named file, e.g. capacity/*): today's scene
+        scene = current if not stamp.isdigit() or int(stamp) >= args.new_scene_words_from else before
         counts = Counter()
         for number, text in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
             row = json.loads(text)
@@ -72,8 +76,11 @@ def main() -> None:
                 continue
             source = row.get("source", "?")
             base = {line.lower().replace("\u2019", "'") for line in learners[row["level"]]}
+            own = re.fullmatch(r"bench-[a-z]+-(\d+)", row.get("learner_id", ""))
+            if own:                 # rows that name their learner: that learner's exact list (bench/run.py own_words)
+                base |= set(random.Random(int(own.group(1))).sample(EXTRA_WORDS, 5))
             strict = check(row["line"], row.get("learner_said", ""), base, scene)
-            lenient = check(row["line"], row.get("learner_said", ""), base | set(EXTRA_WORDS), scene)
+            lenient = strict if own else check(row["line"], row.get("learner_said", ""), base | set(EXTRA_WORDS), scene)
             where = {"file": str(path.relative_to(HERE.parent)), "row": number, "source": source,
                      "level": row["level"], "learner_said": row.get("learner_said", ""), "line": row["line"]}
             counts[f"{source}:checked"] += 1

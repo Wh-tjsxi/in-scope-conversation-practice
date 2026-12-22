@@ -139,15 +139,18 @@ def running_requests(metrics: str) -> int:
 def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: str,
                settings: RaceSettings = RaceSettings(), metrics_url: str | None = None,
                busy: Busy | None = None, max_turns: int = 0, hearing: Hearing | None = None,
-               voicing: Voicing | None = None) -> FastAPI:
+               voicing: Voicing | None = None, test_knobs: bool = False) -> FastAPI:
     """max_turns: admission control. With that many turns in progress, a new turn is answered 429 at once (Retry-After
     1 s) instead of joining work the GPU cannot finish within the hard stop. 0 switches it off.
     hearing: speech recognition for POST /learners/{id}/hear and /turn (None: those routes answer 404).
-    voicing: the partner's voice for POST /learners/{id}/turn (None: its turns come without audio, "why": "off")."""
+    voicing: the partner's voice for POST /learners/{id}/turn (None: its turns come without audio, "why": "off").
+    test_knobs: POST /test-settings changes the race settings, busy switch and admission limit while running, so one
+    temporary test GPU can measure several settings without a redeploy (SCENE_TEST_KNOBS=1; never on the live app)."""
     if not token:
         raise ValueError("an API token is required: the API spends GPU time")
     busy = busy or Busy(metrics_url, at=0, attempts=settings.attempts)
     in_progress = [0]
+    live = {"settings": settings, "max_turns": max_turns}
     app = FastAPI(title="Scene practice")
 
     def check_token(authorization: str = Header(default="")) -> None:
@@ -155,6 +158,18 @@ def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: st
             raise HTTPException(401, "missing or wrong token")
 
     guarded = [Depends(check_token)]
+
+    if test_knobs:
+        @app.post("/test-settings", dependencies=guarded)
+        async def test_settings(body: dict) -> dict:
+            fields = {name: body[name] for name in ("attempts", "max_tokens", "constrain", "shared_prompt",
+                                                     "hard_stop_seconds", "extra_wait_seconds") if name in body}
+            live["settings"] = replace(live["settings"], **fields)
+            live["max_turns"] = int(body.get("max_turns", live["max_turns"]))
+            busy.at = int(body.get("busy_running", busy.at))
+            busy.attempts = int(body.get("busy_attempts", busy.attempts))
+            return {"settings": asdict(live["settings"]), "max_turns": live["max_turns"], "busy_running": busy.at,
+                    "busy_attempts": busy.attempts}
 
     @app.get("/health")
     async def health() -> dict:
@@ -281,13 +296,13 @@ def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: st
     @app.post("/talk", dependencies=guarded)
     async def talk(body: TalkRequest) -> dict:
         received = time.monotonic()
-        if max_turns and in_progress[0] >= max_turns:
+        if live["max_turns"] and in_progress[0] >= live["max_turns"]:
             raise HTTPException(429, "busy: try again in a moment", headers={"Retry-After": "1"})
         conversation = [said.model_dump() for said in body.conversation]
         in_progress[0] += 1
         try:
             turn = await partner_turn(model, dictionary, scenes_dir, body.learner_id, body.scene_id, conversation,
-                                      busy.settings_for(settings))
+                                      busy.settings_for(live["settings"]))
         except FileNotFoundError:
             raise HTTPException(404, "unknown scene") from None
         except UnknownLearner:
@@ -333,7 +348,7 @@ def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: st
             raise HTTPException(problem.status, str(problem)) from None
         except FileNotFoundError:
             raise HTTPException(404, "unknown scene") from None
-        if max_turns and in_progress[0] >= max_turns:
+        if live["max_turns"] and in_progress[0] >= live["max_turns"]:
             raise HTTPException(429, "busy: try again in a moment", headers={"Retry-After": "1"})
         words = asyncio.gather(asyncio.to_thread(dictionary.entries, learner_id),
                                asyncio.to_thread(dictionary.targets, learner_id))
@@ -360,7 +375,7 @@ def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: st
             in_progress[0] += 1
             try:
                 turn = await partner_turn(model, dictionary, scenes_dir, learner_id, scene.id, conversation,
-                                          busy.settings_for(settings), words=await words)
+                                          busy.settings_for(live["settings"]), words=await words)
             except UnknownLearner:
                 yield _line({"error": {"status": 404, "detail": "unknown learner"}})
                 return
@@ -442,7 +457,12 @@ def app_from_env() -> FastAPI:
              "teach_wait_seconds": float(os.environ.get("SCENE_TEACH_WAIT_SECONDS", RaceSettings.teach_wait_seconds)),
              "teach_wait_unsaid": os.environ.get("SCENE_TEACH_WAIT_UNSAID", "1" if RaceSettings.teach_wait_unsaid
                                                  else "0") == "1"}
-    settings = RaceSettings(shared_prompt=os.environ.get("SCENE_SHARED_PROMPT") == "1", **teach)
+    # SCENE_ATTEMPTS / SCENE_MAX_TOKENS: attempts per turn and tokens per attempt; SCENE_CONSTRAIN=1: each attempt
+    # may write only the learner's allowed entries (race.py RaceSettings.constrain). Unset = RaceSettings' defaults.
+    settings = RaceSettings(shared_prompt=os.environ.get("SCENE_SHARED_PROMPT") == "1",
+                            attempts=int(os.environ.get("SCENE_ATTEMPTS", RaceSettings.attempts)),
+                            max_tokens=int(os.environ.get("SCENE_MAX_TOKENS", RaceSettings.max_tokens)),
+                            constrain=os.environ.get("SCENE_CONSTRAIN") == "1", **teach)
     busy = Busy(f"{model_url}/metrics", at=int(os.environ.get("SCENE_BUSY_RUNNING", "0")),
                 attempts=int(os.environ.get("SCENE_BUSY_ATTEMPTS", "2")))
     # SCENE_ASR_URL: a vLLM server with a speech model (deploy/modal_vllm.py starts one when SCENE_ASR=1); unset = no
@@ -454,4 +474,5 @@ def app_from_env() -> FastAPI:
     voicing = Voicing(tts_url, os.environ["SCENE_MODEL_TOKEN"]) if tts_url else None
     return create_app(model, dictionary, scenes_dir, os.environ["SCENE_API_TOKEN"], settings=settings,
                       metrics_url=f"{model_url}/metrics", busy=busy,
-                      max_turns=int(os.environ.get("SCENE_MAX_TURNS", "0")), hearing=hearing, voicing=voicing)
+                      max_turns=int(os.environ.get("SCENE_MAX_TURNS", "0")), hearing=hearing, voicing=voicing,
+                      test_knobs=os.environ.get("SCENE_TEST_KNOBS") == "1")

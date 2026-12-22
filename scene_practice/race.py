@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from scene_practice.model import Model
 from scene_practice.rules import (NOT_SPOKEN, Stage, backup_line, problem_so_far, problem_when_whole, score)
 from scene_practice.scene import TEACH_SLOT, Scene
+from scene_practice.scope_grammar import scope_regex
 from scene_practice.words import HAN, Scope, new_words, plain_words
 
 # Scene language -> (the language spoken, the learner's own language). English keeps the exact measured wording.
@@ -72,6 +73,9 @@ class RaceSettings:
     teach_attempts: int = 2
     teach_wait_seconds: float = 0.3
     teach_wait_unsaid: bool = False      # True: also wait for a teaching attempt that has not said one yet
+    # True: each attempt (own-request mode) asks vLLM to write only allowed entries (scope_grammar.py), so one attempt
+    # is in scope by construction and fewer attempts are needed. The word-by-word check below still judges every line.
+    constrain: bool = False
 
 
 @dataclass
@@ -154,8 +158,11 @@ async def race(model: Model, scene: Scene, stage: Stage, scope: Scope, system: s
         tasks = [asyncio.create_task(_run_shared(model, attempts, system, f"{user}\n\n{jobs[0]}", settings, check))]
         hosts = {tasks[0]: attempts}
     else:
+        regex = None
+        if settings.constrain:          # lesson words may be said too, except in a goodbye line (limit 0)
+            regex = scope_regex(scope.entries | (targets if limit else frozenset()), scene.max_words, scene.language)
         tasks = [asyncio.create_task(_run(model, attempt, system, f"{user}\n\n{_with_frames(job, scene)}", settings,
-                                          check))
+                                          check, regex))
                  for attempt, job in zip(attempts, jobs)]
         hosts = {task: [attempt] for task, attempt in zip(tasks, attempts)}
 
@@ -273,9 +280,10 @@ class _Check:
         self.clean.set()
 
 
-async def _run(model: Model, attempt: Attempt, system: str, user: str, settings: RaceSettings, check: _Check) -> None:
+async def _run(model: Model, attempt: Attempt, system: str, user: str, settings: RaceSettings, check: _Check,
+               regex: str | None = None) -> None:
     try:
-        async with model.stream(system, user, settings.max_tokens) as stream:
+        async with model.stream(system, user, settings.max_tokens, **({"regex": regex} if regex else {})) as stream:
             async for piece in stream.pieces():
                 if not check.piece(attempt, piece):
                     return                  # leaving closes the connection, and the model server stops this line
