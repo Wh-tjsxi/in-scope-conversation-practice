@@ -19,8 +19,8 @@ KNOWN = {"hi", "hello", "thanks", "thank you", "good", "okay", "great", "you", "
 FAST = RaceSettings(hard_stop_seconds=0.5, extra_wait_seconds=0.05)
 
 
-def run_turn(model, conversation, known=KNOWN, settings=FAST, max_new_words=0):
-    scene = replace(load_scene(SCENES, "coffee"), max_new_words=max_new_words)
+def run_turn(model, conversation, known=KNOWN, settings=FAST, max_new_words=0, max_new_percent=100):
+    scene = replace(load_scene(SCENES, "coffee"), max_new_words=max_new_words, max_new_percent=max_new_percent)
     stage = stage_of(scene, conversation)
     scope = make_scope(set(known) | set(scene.scene_words) | set(plain_words(stage.learner_line)))
     system, user = prompt_for(scene, set(known), conversation, stage)
@@ -28,6 +28,18 @@ def run_turn(model, conversation, known=KNOWN, settings=FAST, max_new_words=0):
 
 
 OPENING = [{"who": "partner", "text": "Here is your coffee."}, {"who": "learner", "text": "Thanks! How are you?"}]
+
+
+def test_learners_in_a_scene_share_the_whole_prompt_up_to_their_own_words():
+    """vLLM reuses a cached prompt only up to the first different token, so the learner's words must come last."""
+    scene = load_scene(SCENES, "coffee")
+    stage = stage_of(scene, OPENING)
+    first, _ = prompt_for(scene, KNOWN, OPENING, stage)
+    second, _ = prompt_for(scene, KNOWN | {"apple"}, OPENING, stage)
+    shared = next(i for i, (a, b) in enumerate(zip(first, second)) if a != b)
+    assert '"learner_knows": [' in first[:shared]            # they differ only inside the word list...
+    assert first.rstrip().endswith("]}")                      # ...which is the last thing in the prompt
+    assert first.index('"learner_knows"') > first.index('"scene_words"') > 0
 
 
 def test_a_clean_line_wins():
@@ -47,7 +59,7 @@ def test_an_out_of_scope_attempt_dies_and_its_connection_closes():
     assert "splendid" not in turn.line.lower()
 
 
-def test_by_default_not_one_word_outside_the_dictionary_is_allowed():
+def test_with_no_allowance_not_one_word_outside_the_dictionary_is_allowed():
     model = FakeModel({0: Script(["I'm ", "great, ", "really!"]), 1: Script([]), 2: Script([])})
     turn = run_turn(model, OPENING)
     assert turn.attempts[0].died_on == "out of scope"
@@ -59,6 +71,22 @@ def test_a_scene_may_allow_new_words_and_each_is_reported():
     turn = run_turn(model, OPENING, max_new_words=1)
     assert turn.line == "I'm great, really!"
     assert turn.new_words == ["really"]
+
+
+def test_new_words_may_be_at_most_the_scenes_share_of_the_line():
+    allowed = Script(["Thanks, and you have a really lovely day!"])          # 8 words, 2 new: 25% exactly
+    too_many = Script(["Thanks, and you have a really lovely sunny day!"])   # 9 words, 3 new: within 3, over 25%
+    short = Script(["I'm great, really!"])                                   # 3 words, 1 new: over 25%
+    turn = run_turn(FakeModel({0: allowed, 1: too_many, 2: short}), OPENING, max_new_words=3, max_new_percent=25)
+    assert turn.line == "Thanks, and you have a really lovely day!"
+    assert turn.new_words == ["really", "lovely"]
+    assert turn.attempts[1].died_on == "out of scope"
+    assert turn.attempts[2].died_on == "out of scope"
+
+
+def test_the_coffee_scene_allows_three_new_words_and_a_quarter_of_the_line():
+    scene = load_scene(SCENES, "coffee")
+    assert (scene.max_new_words, scene.max_new_percent) == (3, 25)
 
 
 def test_the_scope_is_the_learners_own_dictionary():

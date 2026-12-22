@@ -10,13 +10,27 @@ counted yet.
 import re
 from dataclasses import dataclass
 
-_WORD = re.compile(r"[a-z']+")
-_SENTENCE = re.compile(r"[^.!?]+[.!?]")
+import jieba
+
+jieba.setLogLevel(60)          # silent
+jieba.initialize()             # ~0.3 s once at start, not inside the first learner's turn
+
+HAN = "\u3400-\u4dbf\u4e00-\u9fff"                    # Chinese characters
+_WORD = re.compile(rf"[a-z']+|[{HAN}]+")
+_SENTENCE = re.compile(r"[^.!?。！？]+[.!?。！？]")
 
 
 def plain_words(text: str) -> list[str]:
-    """Lower-case words, curly apostrophes made straight: "Here's your Coffee!" -> ["here's", "your", "coffee"]."""
-    return _WORD.findall(text.lower().replace("\u2019", "'"))
+    """Lower-case words, curly apostrophes made straight: "Here's your Coffee!" -> ["here's", "your", "coffee"].
+    A run of Chinese characters is split into words by jieba's dictionary (HMM off, so the same text always splits
+    the same way): "一杯拿铁" -> ["一杯", "拿", "铁"]."""
+    words = []
+    for piece in _WORD.findall(text.lower().replace("\u2019", "'")):
+        if piece[0] in "'abcdefghijklmnopqrstuvwxyz":
+            words.append(piece)
+        else:
+            words.extend(jieba.lcut(piece, HMM=False))
+    return words
 
 
 def sentences_of(text: str) -> list[str]:

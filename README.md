@@ -63,7 +63,7 @@ More in [docs/DESIGN.md](docs/DESIGN.md): the scope lock, every scene rule, and 
 
 ```bash
 python -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest -q                    # 80 tests, no GPU: the model is a stand-in
+.venv/bin/python -m pytest -q                    # 164 tests, no GPU: the model is a stand-in
 
 modal secret create scene-model-token SCENE_MODEL_TOKEN=<a long random string>
 modal deploy deploy/modal_vllm.py                # the API and vLLM in one GPU container; prints the URL

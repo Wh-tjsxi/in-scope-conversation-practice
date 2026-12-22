@@ -43,7 +43,7 @@ scene's backup line for this stage. The learner always gets a line inside the ha
 | Stream check | every piece is checked as it arrives; the first word outside the scope ends the attempt and closes its connection, so vLLM stops writing it | `race._run`, `words.new_words` |
 | Phrases | longest match: "here you go" is one known entry even when "go" alone is not known; a tail that may still grow into a phrase is not judged until it is finished | `words.new_words` |
 | Backup line | chosen from the scene file's lines for this stage, preferring one inside the learner's words over one not yet said; any outside word is still reported in `new_words` | `rules.backup_line`, `test_the_backup_line_stays_inside_the_learners_words` |
-| Allowance | `max_new_words` per scene (coffee: **0**, dictionary only); after the learner says goodbye it is always 0 | `scenes/coffee.json`, `race.race` |
+| Allowance | per scene, `max_new_words` AND `max_new_percent` of the line (coffee: at most **3 and 25%**: an 8-word line may have 2, a 3-word line none); every unknown word is returned in `new_words` so the app can label it, and lines with fewer win; after the learner says goodbye it is always 0 | `scenes/coffee.json`, `race.race` |
 
 Planned next: **constrained decoding inside vLLM** (`structured_outputs` grammar built from the learner's dictionary),
 so the model *cannot* write an outside word instead of being stopped after writing one.

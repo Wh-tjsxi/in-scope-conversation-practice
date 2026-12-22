@@ -13,6 +13,7 @@ from pathlib import Path
 
 _SCENE_ID = re.compile(r"[a-z0-9_]{1,40}")
 BACKUP_STAGES = ("after_goodbye", "after_question", "before_handover", "otherwise")
+LANGUAGES = ("en", "zh")       # the language the partner speaks; the learner is learning it
 
 
 @dataclass(frozen=True)
@@ -24,12 +25,14 @@ class Fact:
 @dataclass(frozen=True)
 class Scene:
     id: str
+    language: str                # "en" or "zh"
     place: str
     partner: str
     partner_name: str
     situation: str
     max_words: int
-    max_new_words: int
+    max_new_words: int           # at most this many words outside the learner's dictionary in a line ...
+    max_new_percent: int         # ... and at most this share of the line's words (0-100)
     scene_words: tuple[str, ...]
     facts: tuple[Fact, ...]
     goodbye_phrases: tuple[str, ...]
@@ -50,12 +53,14 @@ def load_scene(folder: Path, scene_id: str) -> Scene:
     try:
         scene = Scene(
             id=scene_id,
+            language=raw.get("language", "en"),
             place=_text(raw, "place"),
             partner=_text(raw, "partner"),
             partner_name=_text(raw, "partner_name"),
             situation=_text(raw, "situation"),
             max_words=_count(raw, "max_words", 1, 30),
             max_new_words=_count(raw, "max_new_words", 0, 5),
+            max_new_percent=_count(raw, "max_new_percent", 0, 100),
             scene_words=_texts(raw, "scene_words"),
             facts=tuple(Fact(_text(f, "when"), _text(f, "say")) for f in raw.get("facts", [])),
             goodbye_phrases=_texts(raw, "goodbye_phrases"),
@@ -66,6 +71,8 @@ def load_scene(folder: Path, scene_id: str) -> Scene:
         )
     except (KeyError, TypeError) as problem:
         raise ValueError(f"scene {scene_id}: missing or wrong field {problem}") from None
+    if scene.language not in LANGUAGES:
+        raise ValueError(f"scene {scene_id}: language must be one of {LANGUAGES}")
     for stage in BACKUP_STAGES:
         if not scene.backup_lines[stage]:
             raise ValueError(f"scene {scene_id}: backup_lines.{stage} is empty")

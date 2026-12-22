@@ -1,10 +1,12 @@
 {
+  "language": "en",
   "place": "At the coffee shop",
   "partner": "a friendly barista",
   "partner_name": "Mia",
   "situation": "the learner picks up a coffee they ordered",
   "max_words": 8,
-  "max_new_words": 0,
+  "max_new_words": 3,
+  "max_new_percent": 25,
   "scene_words": ["coffee", "latte", "tea", "milk", "sugar", "here is your", "here's your", "here you go",
                   "here you are", "three dollars", "enjoy", "i don't know", "sorry to hear that", "would you like",
                   "do you want", "some", "take care", "come back", "good night", "that's", "no", "day", "go", "soon",

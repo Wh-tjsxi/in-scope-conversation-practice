@@ -26,8 +26,17 @@ class Stream(Protocol):
     def pieces(self) -> AsyncIterator[str]: ...
 
 
+class ManyStream(Protocol):
+    async def __aenter__(self) -> "ManyStream": ...
+    async def __aexit__(self, *problem) -> None: ...
+    def choices(self) -> AsyncIterator[tuple[int, str | None, bool]]: ...
+    # (reply number, piece, _) while a reply streams; (reply number, None, stopped) once it ends: stopped is True when
+    # the model ended it itself, False when max_tokens cut it.
+
+
 class Model(Protocol):
     def stream(self, system: str, user: str, max_tokens: int) -> Stream: ...
+    def stream_many(self, system: str, user: str, max_tokens: int, n: int) -> ManyStream: ...
 
 
 class VllmModel:
@@ -41,14 +50,20 @@ class VllmModel:
                                        limits=httpx.Limits(max_connections=256, max_keepalive_connections=64))
 
     def stream(self, system: str, user: str, max_tokens: int) -> "VllmStream":
-        body = {
+        return VllmStream(self._http, self._url, self._headers, self._body(system, user, max_tokens))
+
+    def stream_many(self, system: str, user: str, max_tokens: int, n: int) -> "VllmStream":
+        """n replies to ONE prompt: vLLM reads the prompt once and the n replies share it."""
+        return VllmStream(self._http, self._url, self._headers, dict(self._body(system, user, max_tokens), n=n))
+
+    def _body(self, system: str, user: str, max_tokens: int) -> dict:
+        return {
             "model": self._served_name,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "max_tokens": max_tokens,
             "stream": True,
             "stream_options": {"include_usage": True},
         }
-        return VllmStream(self._http, self._url, self._headers, body)
 
     async def close(self) -> None:
         await self._http.aclose()
@@ -75,7 +90,13 @@ class VllmStream:
         await self._request.__aexit__(*problem)
 
     async def pieces(self) -> AsyncIterator[str]:
-        # Server-sent events: one "data: {json}" line per piece, "data: [DONE]" at the end.
+        async for _index, piece, _stopped in self.choices():
+            if piece is not None:
+                yield piece
+
+    async def choices(self) -> AsyncIterator[tuple[int, str | None, bool]]:
+        # Server-sent events: one "data: {json}" line per piece, "data: [DONE]" at the end. With n replies each
+        # choice carries its reply's index, and a reply's last event carries its finish_reason.
         async for line in self._response.aiter_lines():
             if not line.startswith("data: "):
                 continue
@@ -88,11 +109,15 @@ class VllmStream:
                 self.prompt_tokens = usage.get("prompt_tokens", 0)
                 self.completion_tokens = usage.get("completion_tokens", 0)
             for choice in event.get("choices", []):
-                if choice.get("finish_reason") == "stop":
-                    self.finished = True
+                index = choice.get("index", 0)
                 piece = (choice.get("delta") or {}).get("content")
                 if piece:
-                    yield piece
+                    yield index, piece, False
+                reason = choice.get("finish_reason")
+                if reason:
+                    if reason == "stop":
+                        self.finished = True
+                    yield index, None, reason == "stop"
 
 
 class ModelError(RuntimeError):

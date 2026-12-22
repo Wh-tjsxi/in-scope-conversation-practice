@@ -9,13 +9,17 @@ import re
 from dataclasses import dataclass
 
 from scene_practice.scene import Scene
-from scene_practice.words import Scope, contains_phrase, new_words, plain_words, sentences_of
+from scene_practice.words import HAN, Scope, contains_phrase, new_words, plain_words, sentences_of
 
-# A spoken line never holds digits, labels, quotes, markdown or a second paragraph.
-NOT_SPOKEN = re.compile(r'[\d:"\n*()#_\[\]{}<>]')
+# A spoken line never holds digits, labels, quotes, markdown or a second paragraph (full-width forms too).
+NOT_SPOKEN = re.compile(r'[\d:"\n*()#_\[\]{}<>：“”（）【】《》]')
+# Letters the scene's language does not use. The word check only sees a-z and Chinese characters, so any other
+# letter (or Chinese in an English scene) would slip past it: such a line is rejected, never counted as "new words".
+_FOREIGN = {"en": re.compile(r"[^\W\d_A-Za-z]"), "zh": re.compile(rf"[^\W\d_A-Za-z{HAN}]")}
+QUESTION_MARKS = ("?", "？")
 # Words too common to count as "reusing what the learner said" when ranking lines.
 _TOO_COMMON = frozenset({"i", "you", "a", "the", "is", "it", "my", "me", "do", "am", "are", "can", "to", "and",
-                         "this", "okay", "hi", "hello"})
+                         "this", "okay", "hi", "hello", "我", "你", "是", "的", "了", "吗", "好", "要", "这", "一"})
 
 
 @dataclass(frozen=True)
@@ -44,7 +48,7 @@ def stage_of(scene: Scene, conversation: list[dict]) -> Stage:
     return Stage(
         learner_line=learner_line,
         learner_goodbye=_has_any(learner_line, scene.goodbye_phrases),
-        learner_asked="?" in learner_line,
+        learner_asked=_asks(learner_line),
         handed_over=handed_over,
         said_before=tuple(said_before),
     )
@@ -54,6 +58,8 @@ def problem_so_far(text: str, scene: Scene, stage: Stage) -> str | None:
     """Checked on every new piece of a streaming line."""
     if NOT_SPOKEN.search(text.strip()):
         return "not a spoken line"
+    if _FOREIGN[scene.language].search(text):
+        return "wrong language"
     if not stage.learner_goodbye and _has_any(text, scene.goodbye_phrases):
         return "early goodbye"
     for sentence in sentences_of(text):
@@ -62,7 +68,7 @@ def problem_so_far(text: str, scene: Scene, stage: Stage) -> str | None:
     if stage.handed_over and not _has_any(stage.learner_line, scene.item_words):
         if _has_any(text, scene.handover_phrases):
             return "second handover"
-    if stage.learner_goodbye and "?" in text:
+    if stage.learner_goodbye and _asks(text):
         return "question after goodbye"
     return None
 
@@ -110,6 +116,10 @@ def backup_line(scene: Scene, stage: Stage, scope: Scope) -> str:
         if group:
             return group[0]
     return choices[-1]
+
+
+def _asks(text: str) -> bool:
+    return any(mark in text for mark in QUESTION_MARKS)
 
 
 def _has_any(text: str, phrases: tuple[str, ...]) -> bool:
