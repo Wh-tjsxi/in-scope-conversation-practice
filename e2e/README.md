@@ -27,6 +27,12 @@ Scenarios (all by default, in this order):
 | `P-paste-en`, `P-paste-zh` | local | paste a lesson (with an injection line) -> plan -> remove a word -> practise: scope, goal marks, a used lesson word is learned, sign-up prompt at goodbye | 5 each |
 | `P-pdf-en/zh`, `P-photo-en/zh` | local | a PDF / photo of a lesson (made by Chrome at run time) is read in the browser; only text is sent; plan equals the one from the exact text; read time and recall logged | 0 |
 | `D-signup` | local | canned `/talk`: prompt after the first conversation ends, real allowance text, button opens sign-in, never again (also after reload) | 0 |
+| `W-labels-canned` | local | canned `/talk`: each new word shows its meaning under it, a lesson word also "★ goal", "＋" buttons show it; a tap opens the whole meaning | 0 |
+| `W-words-en`, `W-words-zh` | local | a learner who knows only greetings, with a lesson: every line's scope and labels (meaning per new word) checked; the partner's voice laid onto the video, checked with ffprobe + volumedetect | 6 each + voice |
+
+`meanings_check.py` (no browser): learners who know only greetings (half with a lesson) talk through the local site,
+28 partner lines per language by default; it counts the lines with labelled words, the labels with a meaning, and the
+lines within the allowance (`scope_check.py`). `.venv/bin/python e2e/meanings_check.py --site http://127.0.0.1:8080`
 
 Nothing plays sound: every scenario stubs `speechSynthesis` and routes Web Audio through a gain of 0 (SILENCE in run.js).
 

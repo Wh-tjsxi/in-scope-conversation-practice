@@ -94,6 +94,8 @@ image = (
     .uv_pip_install("wordfreq==3.1.1")
     .add_local_python_source("scene_practice")
     .add_local_dir(ROOT / "scenes", "/app/scenes")
+    # The meaning tables for new words (scene_practice/meanings.py; 3 MB, built by data/meanings/build.py)
+    .add_local_dir(ROOT / "data" / "meanings", "/app/meanings", ignore=["*.py", "**/__pycache__"])
     .add_local_file(ROOT / "deploy" / "load_sampler.py", "/app/load_sampler.py")
 )
 app = modal.App(APP_NAME)
@@ -149,7 +151,7 @@ def start_everything() -> None:
     _wait_for(f"http://127.0.0.1:{MODEL_PORT}/health", deadline, "vLLM did not start")
 
     api_env = dict(os.environ, SCENE_MODEL_URL=f"http://127.0.0.1:{MODEL_PORT}", SCENE_API_TOKEN=token,
-                   SCENE_SCENES_DIR="/app/scenes")   # SCENE_DICTIONARY comes from SECRETS
+                   SCENE_SCENES_DIR="/app/scenes", SCENE_MEANINGS_DIR="/app/meanings")   # SCENE_DICTIONARY: SECRETS
     subprocess.Popen(["uvicorn", "scene_practice.app:app_from_env", "--factory", "--host", "0.0.0.0",
                       "--port", str(API_PORT), "--no-access-log"], env=api_env)
     # A Server counts as started when this returns, so it returns only once the API answers.

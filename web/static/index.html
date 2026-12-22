@@ -395,7 +395,7 @@ form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--acce
     <div class="stage-bar">
       <button class="btn" id="start" data-t="startScene">Start the scene</button>
       <label class="switch"><input type="checkbox" id="speak" checked> <span data-t="readAloud">read Mia's lines aloud</span></label>
-      <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word · tap ＋ to save it</span>
+      <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word, its meaning under it · tap ＋ to save it</span>
         · <mark class="new target" id="legendGoal">word</mark> <span data-t="legendGoal">= a word from your lesson</span></p>
     </div>
   </div>
@@ -421,6 +421,7 @@ form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--acce
 </dialog>
 
 <script src="/voice/voice.js"></script>
+<script src="/words/meanings.js"></script>
 <script>
 "use strict";
 const MAX_TURNS = 40;
@@ -467,7 +468,7 @@ const TEXT = {
     wordsHint: "Paste a word list or any text you've studied, or upload a .txt.",
     addWords: "Add these words", upload: "Upload .txt", goPractice: "Go practise →", startScene: "Start the scene",
     startAgain: "Start again", readAloud: "Read {name}'s lines aloud",
-    legend: "= a new word · tap ＋ to save it",
+    legend: "= a new word, its meaning under it · tap ＋ to save it",
     say: "Say", sayHolder: "Type what you say to {name}…", greet: "Press \"Start the scene\" and {name} will greet you.",
     saving: "Saving…", signinFail: "Could not sign in: ", nothing: "Nothing to add yet: paste or upload some text.",
     added: "Added {added} new (you now know {total} words and phrases).", saveFail: "Could not save: ",
@@ -512,7 +513,7 @@ const TEXT = {
     wordsHint: "粘贴单词表或学过的文字，或上传 .txt 文件。",
     addWords: "添加这些单词", upload: "上传 .txt", goPractice: "去练习 →", startScene: "开始场景",
     startAgain: "重新开始", readAloud: "朗读{name}的话",
-    legend: "= 生词 · 点 ＋ 加入我的单词",
+    legend: "= 生词，下面是意思 · 点 ＋ 加入我的单词",
     say: "说", sayHolder: "输入你想对{name}说的话…", greet: "点击“开始场景”，{name}会和你打招呼。",
     saving: "保存中…", signinFail: "登录失败：", nothing: "还没有内容：请粘贴或上传文字。",
     added: "新增 {added} 个（你现在认识 {total} 个单词和短语）。", saveFail: "保存失败：",
@@ -865,11 +866,13 @@ $("lessonFile").labels[0].onkeydown = (event) => {
 };
 
 // A partner line with its new words marked, as text nodes only (no HTML from the model ever reaches the page). A new
-// word from the learner's lesson (targetWords) is marked as a goal.
-function markedLine(text, newWords, targetWords = []) {
+// word from the learner's lesson (targetWords) is marked as a goal. meanings ({word: meaning}, from /talk) label each
+// mark (/words/meanings.js).
+function markedLine(text, newWords, targetWords = [], meanings = {}) {
   const fragment = document.createDocumentFragment();
   const key = (w) => w.toLowerCase().replace(/\u2019/g, "'").replace(/\s+/g, "");
   const goals = new Set(targetWords.map(key));
+  const meaningOf = new Map(Object.entries(meanings || {}).map(([w, m]) => [key(w), m]));
   // English words match whole words only; a Chinese word matches where its characters appear.
   const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['\u2019]");
   const parts = [...new Set(newWords)].sort((a, b) => b.length - a.length)
@@ -879,6 +882,7 @@ function markedLine(text, newWords, targetWords = []) {
     fragment.append(text.slice(last, m.index));
     const mark = document.createElement("mark"); mark.className = goals.has(key(m[0])) ? "new target" : "new";
     mark.textContent = m[0];
+    if (window.SceneWords) SceneWords.label(mark, meaningOf.get(key(m[0])));
     fragment.append(mark); last = m.index + m[0].length;
   }
   fragment.append(text.slice(last));
@@ -888,12 +892,13 @@ function markedLine(text, newWords, targetWords = []) {
 function addToLog(who, text, extra) {
   const item = document.createElement("div");
   item.className = "said " + who;
-  if (who === "partner") item.append(markedLine(text, extra.newWords, extra.targetWords)); else item.textContent = text;
+  if (who === "partner") item.append(markedLine(text, extra.newWords, extra.targetWords, extra.meanings)); else item.textContent = text;
   if (who === "partner") {
     if (extra.newWords.length) {
       const adds = document.createElement("div"); adds.className = "adds";
       for (const w of extra.newWords) {
         const b = document.createElement("button"); b.textContent = "＋ " + w; b.title = t("addTitle"); b.dataset.tag = t("newTag");
+        if (window.SceneWords) SceneWords.button(b, (extra.meanings || {})[w]);
         b.onclick = async () => {
           if (b.classList.contains("done")) return;
           try { await addEntries([w]); b.textContent = "✓ " + w; b.classList.add("done"); }
@@ -920,9 +925,9 @@ function face(how, ...args) {
 // Read aloud: the partner's open-model voice (/api/speak, played by /voice/voice.js); if it is refused, fails, or sends
 // no sound within 1.5 s (its GPU wakes slowly; that request keeps waking it), the browser's own voice says the line.
 let lineNo = 0;
-async function miaSays(text, newWords, targetWords) {
+async function miaSays(text, newWords, targetWords, meanings) {
   const bubble = $("bubble");
-  bubble.classList.remove("waiting"); bubble.replaceChildren(markedLine(text, newWords, targetWords));
+  bubble.classList.remove("waiting"); bubble.replaceChildren(markedLine(text, newWords, targetWords, meanings));
   $("mia").classList.add("talking");
   const quiet = () => $("mia").classList.remove("talking");
   const n = ++lineNo;
@@ -963,8 +968,9 @@ async function partnerTurn() {
   conversation.push({who: "partner", text: turn.line});
   if (turn.learned?.length) learnedWords(turn.learned);
   const targetWords = turn.target_words || [];
-  addToLog("partner", turn.line, {newWords: turn.new_words, targetWords, ms, source: turn.source});
-  miaSays(turn.line, turn.new_words, targetWords);
+  addToLog("partner", turn.line, {newWords: turn.new_words, targetWords, meanings: turn.meanings, ms,
+                                    source: turn.source});
+  miaSays(turn.line, turn.new_words, targetWords, turn.meanings);
   if (turn.ended) askToSignUp();
 }
 

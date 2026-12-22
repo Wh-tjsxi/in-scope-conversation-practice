@@ -10,9 +10,9 @@ app.py - the web API.
     POST /learners/{id}/targets        {"keep": [...]}  keeps only these of the current targets (the page's "x")
     GET  /scenes                                                              the scenes: id, language, place, partner
     POST /talk                         {"learner_id", "scene_id", "conversation": [{"who", "text"}]}
-                                       -> the partner's next line, its new words (and which are targets), the
-                                          targets the learner just used (now known), whether the scene ended,
-                                          and the race report
+                                       -> the partner's next line, its new words (and which are targets), their
+                                          meanings in the learner's language (meanings.py), the targets the
+                                          learner just used (now known), whether the scene ended, and the race report
     GET  /model-metrics                                                       vLLM's counters (Prometheus text)
     GET  /health                                                              the only route without the token
 
@@ -35,6 +35,7 @@ from pydantic import BaseModel, Field
 
 from scene_practice.dictionary import MAX_TARGETS, Dictionary, UnknownLearner, learn, open_dictionary
 from scene_practice.material import MAX_MATERIAL_CHARACTERS, MAX_TARGETS as SYLLABUS_WORDS, syllabus_of
+from scene_practice.meanings import meanings_for, warm as warm_meanings
 from scene_practice.model import Model, VllmModel
 from scene_practice.race import RaceSettings, Turn, prompt_for, race
 from scene_practice.rules import stage_of
@@ -265,11 +266,14 @@ async def partner_turn(model: Model, dictionary: Dictionary, scenes_dir: Path, l
     system, user = prompt_for(scene, known, conversation, stage, targets)
     turn = await race(model, scene, stage, scope, system, user, settings, frozenset(targets))
     turn.learned = sorted(learned)
+    # A label for each new word in the line (lesson words are among them): a dictionary look-up, no model.
+    turn.meanings = meanings_for(turn.new_words + turn.target_words, scene.language)
     return turn
 
 
 def app_from_env() -> FastAPI:
     """The app as deployed: model, token and storage from environment variables, never from code."""
+    warm_meanings()
     model_url = os.environ["SCENE_MODEL_URL"].rstrip("/")
     model = VllmModel(model_url, os.environ["SCENE_MODEL_TOKEN"])
     # SCENE_DICTIONARY=modal-dict:<name> shares learners across containers; otherwise a SQLite file.
