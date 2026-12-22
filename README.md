@@ -18,7 +18,10 @@ over your head.
 **Meet Mia.** She runs a little coffee shop. You walk in and order out loud. She answers out loud, and she only uses
 **words you already know**. When she slips in a new one, its meaning is right under it. Tap it, and it's yours.
 
-<p align="center"><img src="docs/brand/screenshot.png" alt="The practice screen: Mia at the coffee shop, the conversation, and the big speak button" width="100%"></p>
+<p align="center"><img src="docs/brand/demo.gif" alt="A spoken turn on the live site: the learner taps and speaks, the words appear, Mia answers out loud" width="100%"></p>
+<p align="center"><sub>Recorded on the live site: tap, speak, and Mia answers out loud.</sub></p>
+
+<p align="center"><b>⭐ If this is the kind of language practice you wish you'd had, star the repo: it helps other learners find it.</b></p>
 
 ## Why it works
 
@@ -267,4 +270,18 @@ The public website, its limits and sign-in: [docs/SITE.md](docs/SITE.md).
 | `scene_practice/app.py` | the web API (token on every route but `/health`) |
 | `deploy/modal_vllm.py`, `deploy/modal_tts.py`, `deploy/modal_site.py` | the deployments: chat + speech recognition GPU, voice GPU, public website |
 | `bench/` | the 96-turn test, the load test, raw results |
-| `docs/brand/` | the icon, banner and social card |
+| `docs/brand/` | the icon, banner, social card and demo GIF |
+
+## License
+
+**Source-available under the [PolyForm Noncommercial License 1.0.0](LICENSE).** Free to read, run, learn from and
+change for personal, research, educational and other non-commercial use. **Commercial use** (selling it, running it
+as a paid service, or building it into a product) needs a separate license: open an issue or contact
+[@Wh-tjsxi](https://github.com/Wh-tjsxi).
+
+Third-party software, data and models keep their own licenses ([NOTICE](NOTICE)); the Chinese meanings table
+adapted from CC-CEDICT stays under CC BY-SA 4.0.
+
+---
+
+<p align="center"><b>⭐ Star the repo to follow along as it grows.</b></p>
