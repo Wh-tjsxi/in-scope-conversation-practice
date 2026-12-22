@@ -2,7 +2,7 @@
 
 `deploy/modal_site.py` serves the website (`web/`) on Modal, CPU only, in front of the GPU scene API. It adds:
 
-- **Cost limits** (`web/limits.py`): a shared pool of **15 GPU-awake minutes per UTC day** for everyone together;
+- **Cost limits** (`web/limits.py`): a shared pool of **809 GPU-awake minutes (≈ $10) per UTC day** for everyone together;
   **8 partner lines a day per guest** (counted by internet address) and **60 per signed-in learner** (counted by
   account); per minute, **6 requests for a guest, 12 signed in**. Only partner lines (POST /talk) count toward the
   daily lines; every request that reaches the GPU API counts per minute and toward the pool. Over a limit the site
@@ -67,7 +67,7 @@ modal app stop scene-practice-site     # take the site down (the GPU app is sepa
   restarts. A guest can change address to get more lines; the pool still caps the day.
 - The pool estimates **one** GPU. The practice app may run up to 2 GPUs at once (`SCENE_MAX_GPUS`, founder's choice,
   2026-12-22), so on a day busy enough to start the second one the real GPU time can be up to 2× the pool's estimate
-  (15 GPU-minutes a day ≈ $0.21 estimated, ≤ $0.43 real).
+  (809 GPU-minutes a day ≈ $10 estimated, ≤ $20 real; founder, 2026-12-22).
 - Learners' saved words live in a Modal Dict, which deletes an entry after 7 days with no reads or writes
   (https://modal.com/docs/guide/dicts). A learner away for a week starts with an empty word list. Accepted by the
   founder (2026-12-22) for now.
