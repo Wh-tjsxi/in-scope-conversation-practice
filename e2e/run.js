@@ -4,7 +4,7 @@
 // Run and settings: see e2e/README.md.
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
+const { execFileSync, spawnSync } = require("child_process");
 const { chromium } = require(process.env.PW_CORE || "playwright-core");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -96,6 +96,35 @@ const AUDIO_TAP = `(() => {
     if (s) new MutationObserver(() => window.__faceStates.push({ state: s.dataset.state, wall: Date.now() }))
       .observe(s, { attributes: true, attributeFilter: ["data-state"] });
   });
+})();`;
+
+// Speaking: a fake microphone that says one recorded learner line per tap. Chrome's --use-file-for-fake-audio-capture
+// restarts its file at every new capture (measured 2026-12-22: a second recording matched the file at offset 0.00 s),
+// so one file can only ever say the same line; this hands the page each turn's clip (window.__nextClip: {name, b64} of
+// a WAV) as its microphone stream instead, through the page's real recording path, and logs when each clip starts
+// (__micLog) to lay the learner's voice onto the video. Taps on the speak button are logged (__talkClicks) to time
+// "learner stops speaking". Must come BEFORE AUDIO_TAP: the mic clip is not audio the page plays.
+const FAKE_MIC = `(() => {
+  window.__micLog = []; window.__talkClicks = [];
+  const start = AudioBufferSourceNode.prototype.start;
+  const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (constraints) => {
+    const clip = window.__nextClip;
+    if (!clip || !constraints || !constraints.audio) return real(constraints);
+    window.__nextClip = null;
+    const bytes = Uint8Array.from(atob(clip.b64), (c) => c.charCodeAt(0));
+    const ctx = new AudioContext();
+    if (ctx.state === "suspended") await ctx.resume();
+    const source = ctx.createBufferSource(), out = ctx.createMediaStreamDestination();
+    source.buffer = await ctx.decodeAudioData(bytes.buffer);
+    source.connect(out);
+    start.call(source, 0);
+    window.__micLog.push({ name: clip.name, wall: Date.now() });
+    return out.stream;
+  };
+  document.addEventListener("click", (e) => {
+    if (e.target.closest && e.target.closest("#talk")) window.__talkClicks.push(Date.now());
+  }, true);
 })();`;
 
 async function caption(page, text, kind) {
@@ -202,6 +231,7 @@ async function partnerLine(sc, act, entriesFromPage = true) {
 }
 
 async function say(sc, text) {
+  if (await sc.page.isHidden("#sayForm")) await sc.page.click("#orType");     // speaking is first; typing is a link
   await sc.page.click("#line");
   await sc.page.type("#line", text, { delay: 70 });
   await sc.page.click("#send");
@@ -438,6 +468,12 @@ async function voice(browser, cfg) {
   // The exact audio the page scheduled, placed on the video's clock.
   const played = await sc.page.evaluate(() => window.__played);
   await finish(sc);
+  saveAudio(sc, played);
+}
+
+// The audio a scenario's page scheduled (AUDIO_TAP), placed on the video's clock: <name>-played.wav, and that WAV laid
+// onto the video as <name>-with-audio.mp4. Call after finish(sc).
+function saveAudio(sc, played) {
   if (played.length) {
     const rate = played[0].rate, at = (p) => p.wall + (p.when - p.now) * 1000 - sc.t0;
     const length = Math.ceil(Math.max(...played.map((p) => at(p) / 1000 + p.duration)) * rate) + rate;
@@ -870,6 +906,322 @@ async function goalMark(browser) {
   await finish(sc);
 }
 
+// Scenario S: a whole SPOKEN conversation (real scene GPU with speech recognition + real voice GPU). Each learner line
+// is a recorded clip said into the fake mic (bench/speak_clips.py; E2E_CLIPS = its folder): tap, speak, tap; the page
+// sends the audio to /hear, shows the text as the learner's line, sends it, and the partner's reply is read aloud.
+// Per turn: checks, and "learner stops speaking -> partner's first sound" split into its parts from Chrome's own
+// network timings. The video gets both voices: <name>-with-audio.mp4 (learner clips + the partner audio the page played).
+function wavFile(file, rate, pcm) {
+  const header = Buffer.alloc(44);
+  header.write("RIFF", 0); header.writeUInt32LE(36 + pcm.length, 4); header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22); header.writeUInt32LE(rate, 24);
+  header.writeUInt32LE(rate * 2, 28); header.writeUInt16LE(2, 32); header.writeUInt16LE(16, 34);
+  header.write("data", 36); header.writeUInt32LE(pcm.length, 40);
+  fs.writeFileSync(file, Buffer.concat([header, pcm]));
+}
+
+async function networkClock(page) {          // requestId -> {url, sent, firstData, done} as wall-clock ms
+  const cdp = await page.context().newCDPSession(page), seen = new Map(), offset = new Map();
+  await cdp.send("Network.enable");
+  cdp.on("Network.requestWillBeSent", (e) => {
+    if (!/\/api\/(talk|speak|learners\/[^/]+\/hear)/.test(e.request.url) || e.request.method !== "POST") return;
+    offset.set(e.requestId, e.wallTime * 1000 - e.timestamp * 1000);
+    seen.set(e.requestId, { kind: e.request.url.includes("/hear") ? "hear" : e.request.url.endsWith("/talk") ? "talk" : "speak",
+                            sent: e.wallTime * 1000 });
+  });
+  const at = (e) => offset.get(e.requestId) + e.timestamp * 1000;
+  cdp.on("Network.responseReceived", (e) => { if (seen.has(e.requestId)) seen.get(e.requestId).headers = at(e); });
+  cdp.on("Network.dataReceived", (e) => { const r = seen.get(e.requestId); if (r && r.firstData === undefined) r.firstData = at(e); });
+  cdp.on("Network.loadingFinished", (e) => { if (seen.has(e.requestId)) seen.get(e.requestId).done = at(e); });
+  return seen;
+}
+
+const median = (xs) => { const s = xs.filter((x) => x != null).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
+
+// E2E_REPLAY=<file> (no GPU): every /api call is answered from the file (recorded transcripts, partner lines and their
+// measured delays); the partner's voice is macOS `say` written to a FILE (a stand-in, never played on this machine).
+// Shows the page, the recording path, the audio playback and the two-voice video; not the GPU path.
+async function installReplay(page, replay, words) {
+  let hears = 0, talks = 0;
+  const voiceCache = new Map(), wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  const pcmFor = (text) => {
+    if (!voiceCache.has(text)) {
+      const aiff = path.join(OUT, `replay-voice-${voiceCache.size}.aiff`);
+      execFileSync("say", ["-v", replay.voice, "-o", aiff, text]);
+      voiceCache.set(text, execFileSync("ffmpeg", ["-loglevel", "error", "-i", aiff, "-f", "s16le", "-ac", "1", "-ar", "24000", "-"]));
+      fs.unlinkSync(aiff);
+    }
+    return voiceCache.get(text);
+  };
+  // Made before the run: making a voice takes longer than the page's 1.5 s "no sound yet" fallback (voice.js).
+  for (const text of [replay.opening, ...replay.turns.map((t) => t.line)]) pcmFor(text);
+  await page.route("**/api/**", async (route) => {
+    const url = route.request().url(), method = route.request().method();
+    if (url.includes("/hear")) {
+      const turn = replay.turns[hears++];
+      await wait(turn.hear_ms);
+      return route.fulfill({ json: { text: turn.heard, asr_ms: null, api_ms: null, seconds: null } });
+    }
+    if (url.endsWith("/talk")) {
+      const turn = talks ? replay.turns[talks - 1] : { line: replay.opening, talk_ms: 600 };
+      talks++;
+      await wait(turn.talk_ms);
+      return route.fulfill({ json: { line: turn.line, new_words: [], target_words: [], learned: [], source: "race", api_ms: null } });
+    }
+    if (url.endsWith("/speak")) {
+      return route.fulfill({ status: 200, headers: { "content-type": "audio/pcm", "x-audio-sample-rate": "24000" },
+                             body: pcmFor(route.request().postDataJSON().text) });
+    }
+    if (url.endsWith("/entries") && method === "GET") return route.fulfill({ json: { entries: words.split("\n") } });
+    if (url.endsWith("/targets")) return route.fulfill({ json: { targets: [] } });
+    return route.fulfill({ json: { ok: true, learner_id: "replay", added: words.split("\n").length, total: words.split("\n").length } });
+  });
+}
+
+async function spoken(browser, cfg) {
+  const CLIPS = process.env.E2E_CLIPS;
+  const replay = process.env.E2E_REPLAY ? JSON.parse(fs.readFileSync(process.env.E2E_REPLAY, "utf8"))[cfg.language] : null;
+  let clips = JSON.parse(fs.readFileSync(path.join(CLIPS, "clips.json"), "utf8")).filter((c) => c.language === cfg.language);
+  if (replay) clips = replay.turns.map((t) => clips.find((c) => c.file === t.clip));
+  const sc = await scenario(browser, cfg.name + (replay ? "-replay" : ""), cfg.title, FAKE_MIC + SPEECH_STUB + AUDIO_TAP);
+  const { page } = sc;
+  if (replay) {
+    await installReplay(page, replay, cfg.words);
+    sc.title = cfg.title = "REPLAY, no GPU: recorded GPU transcripts" + (cfg.language === "en" ? " and partner lines" : "") +
+                           "; partner voice = macOS say (stand-in, not our TTS)";
+  }
+  const net = await networkClock(page);
+  const bodies = { hear: [], talk: [] };
+  page.on("response", async (r) => {
+    if (r.request().method() !== "POST" || r.status() !== 200) return;
+    if (r.url().includes("/hear")) bodies.hear.push(await r.json().catch(() => ({})));
+    if (r.url().endsWith("/api/talk")) bodies.talk.push({ sent: r.request().postDataJSON(), data: await r.json().catch(() => ({})) });
+  });
+  await quickStart(sc, LOCAL, `e2e-${STAMP}-${cfg.suffix}`, cfg.words, cfg.option);
+  const ui = await page.evaluate(() => ({ talk: document.getElementById("talk").textContent.trim(),
+    typingHidden: document.getElementById("sayForm").hidden, holder: document.getElementById("line").placeholder,
+    orType: document.getElementById("orType").textContent }));
+  await check(sc, "speaking is the main way: a big speak button, typing is a small link", ui.typingHidden &&
+              /Tap to speak|点一下/.test(ui.talk) && !/Type what you say/i.test(ui.holder) && !!ui.orType, ui);
+  await caption(page, "Start the scene: the partner greets the learner (real GPU), read aloud");
+  await partnerLine(sc, () => page.click("#start"), false);
+  const waitForVoice = async (before) => {
+    await page.waitForFunction((n) => window.__played.length > n, before, { timeout: 15_000 }).catch(() => {});
+    await sleep(1200);
+    const played = await page.evaluate((n) => window.__played.slice(n).map((p) => ({ ...p, pcm: undefined })), before);
+    const end = played.length ? Math.max(...played.map((p) => p.wall + (p.when - p.now + p.duration) * 1000)) : 0;
+    await sleep(Math.max(0, end - Date.now()) + 800);
+    return played;
+  };
+  await waitForVoice(0);
+  const turns = [];
+  for (const [i, clip] of clips.entries()) {
+    const before = { played: await page.evaluate(() => window.__played.length), clicks: await page.evaluate(() => window.__talkClicks.length),
+                     hear: bodies.hear.length, talk: bodies.talk.length, partner: await page.locator("#log .said.partner").count() };
+    const b64 = fs.readFileSync(path.join(CLIPS, clip.file)).toString("base64");
+    await page.evaluate((c) => { window.__nextClip = c; }, { name: clip.file, b64 });
+    await caption(page, `Turn ${i + 1}: the learner taps "speak" and says: "${clip.text}"`);
+    await page.click("#talk");
+    await sleep(clip.seconds * 1000 + 300);
+    await page.click("#talk");                                    // done speaking
+    await caption(page, `Turn ${i + 1}: speech -> text on our GPU (vLLM + Whisper), sent, partner answers aloud`);
+    await page.waitForFunction((n) => document.querySelectorAll("#log .said.partner").length > n, before.partner,
+                               { timeout: TURN_TIMEOUT });
+    const played = await waitForVoice(before.played);
+    const stop = (await page.evaluate(() => window.__talkClicks))[before.clicks + 1];
+    const heard = bodies.hear[before.hear] || {}, talk = bodies.talk[before.talk] || { sent: {}, data: {} };
+    const after = (kind, t) => [...net.values()].filter((r) => r.kind === kind && r.sent >= t).sort((a, b) => a.sent - b.sent)[0];
+    const hear = after("hear", stop), talkNet = hear && after("talk", hear.sent), speakNet = talkNet && after("speak", talkNet.sent);
+    const sound = played.length ? Math.min(...played.map((p) => p.wall + (p.when - p.now) * 1000)) : null;
+    const shown = await page.evaluate(() => { const l = [...document.querySelectorAll("#log .said.learner")].pop();
+                                              return l ? l.firstChild.textContent : null; });
+    const sentLine = (talk.sent.conversation || []).slice(-1)[0] || {};
+    await check(sc, `turn ${i + 1}: heard on the server, shown as the learner's line and sent as said`,
+                !!heard.text && shown === heard.text && sentLine.who === "learner" && sentLine.text === heard.text,
+                { said: clip.text, heard: heard.text, shown, sent: sentLine.text, asr_ms: heard.asr_ms });
+    await check(sc, `turn ${i + 1}: the partner answers aloud in the open-model voice`, !!talk.data.line && played.length > 0,
+                { line: talk.data.line, chunks: played.length });
+    const r = (a, b) => (a != null && b != null ? Math.round(b - a) : null);
+    turns.push({ language: cfg.language, said: clip.text, heard: heard.text, line: talk.data.line,
+      total_ms: r(stop, sound), prepare_ms: r(stop, hear?.sent), hear_ms: r(hear?.sent, hear?.done), asr_ms: heard.asr_ms,
+      page_ms: r(hear?.done, talkNet?.sent), talk_ms: r(talkNet?.sent, talkNet?.done), talk_server_ms: talk.data.api_ms,
+      to_speak_ms: r(talkNet?.done, speakNet?.sent), tts_first_byte_ms: r(speakNet?.sent, speakNet?.firstData),
+      playback_start_ms: r(speakNet?.firstData, sound) });
+    log(`timing ${JSON.stringify(turns[turns.length - 1])}`);
+  }
+  const keys = ["total_ms", "prepare_ms", "hear_ms", "asr_ms", "page_ms", "talk_ms", "talk_server_ms", "to_speak_ms",
+                "tts_first_byte_ms", "playback_start_ms"];
+  const p50 = Object.fromEntries(keys.map((k) => [k, median(turns.map((t) => t[k]))]));
+  const key = replay ? "speak_replay" : "speak";          // a replay's timings are the delays it was given: not measurements
+  measurements[key] = { ...(measurements[key] || {}), [cfg.language]: { turns: turns.length, p50, rows: turns } };
+  log(`${replay ? "REPLAY (injected delays, not a measurement) " : ""}learner stops speaking -> partner's first sound, ` +
+      `p50 over ${turns.length} turns (${cfg.language}): ${JSON.stringify(p50)}`);
+  // Both voices onto the video: the learner's clips where the fake mic started them, the partner's audio where the
+  // page scheduled it.
+  const played = await page.evaluate(() => window.__played);
+  const mic = await page.evaluate(() => window.__micLog);
+  await finish(sc);
+  const video = path.join(OUT, `${sc.name}.mp4`), partnerWav = path.join(OUT, `${sc.name}-partner.wav`);
+  const learnerWav = path.join(OUT, `${sc.name}-learner.wav`), out = path.join(OUT, `${sc.name}-with-audio.mp4`);
+  const rate = played[0].rate, at = (p) => p.wall + (p.when - p.now) * 1000 - sc.t0;
+  const length = Math.ceil(Math.max(...played.map((p) => at(p) / 1000 + p.duration)) * rate) + rate;
+  const partner = Buffer.alloc(length * 2);
+  for (const p of played) {
+    const offset = Math.round(at(p) / 1000 * rate);
+    p.pcm.forEach((v, k) => { if (offset + k >= 0 && offset + k < length) partner.writeInt16LE(v, (offset + k) * 2); });
+  }
+  wavFile(partnerWav, rate, partner);
+  const learnerLength = Math.ceil((Math.max(...mic.map((m) => m.wall)) - sc.t0) / 1000 * 16000) + 16000 * 10;
+  const learner = Buffer.alloc(learnerLength * 2);
+  for (const m of mic) {
+    const pcm = fs.readFileSync(path.join(CLIPS, m.name)).subarray(44);
+    pcm.copy(learner, Math.round((m.wall - sc.t0) / 1000 * 16000) * 2);
+  }
+  wavFile(learnerWav, 16000, learner);
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", video, "-i", partnerWav, "-i", learnerWav, "-filter_complex",
+                          "[1:a]aresample=48000[p];[2:a]aresample=48000[l];[p][l]amix=inputs=2:duration=longest:normalize=0[a]",
+                          "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k", "-shortest", out]);
+  log(`video with both voices: ${out}`);
+}
+
+// ---------- word labels: each new word in the partner's line shows its meaning (web/static/words/meanings.js) ----------
+// What the page shows for the new words of the last partner line, in the log and in the speech bubble.
+async function shownLabels(page) {
+  return page.evaluate(() => {
+    const read = (root) => [...(root ? root.querySelectorAll("mark.new") : [])].map((m) => ({
+      word: m.textContent, goal: m.classList.contains("target"), meaning: m.dataset.meaning || null,
+      under: getComputedStyle(m, "::after").content, above: getComputedStyle(m, "::before").content,
+      height: Math.round(m.getBoundingClientRect().height), font: parseFloat(getComputedStyle(m).fontSize) }));
+    const items = document.querySelectorAll("#log .said.partner");
+    const last = items[items.length - 1];
+    return { log: read(last), bubble: read(document.getElementById("bubble")),
+             buttons: [...(last ? last.querySelectorAll(".adds button") : [])].map((b) => ({
+               text: b.textContent, meaning: b.dataset.meaning || null, shown: getComputedStyle(b, "::after").content })) };
+  });
+}
+
+// Every new word (lesson words included) is marked with the meaning /talk sent, drawn under the word (the mark is
+// taller than one line), a lesson word also carries the goal mark above it, and its "＋" button shows the meaning.
+async function checkLabels(sc, data, label) {
+  const shown = await shownLabels(sc.page);
+  const norm = (w) => w.toLowerCase().replace(/\u2019/g, "'").replace(/\s+/g, "");
+  const meanings = data.meanings || {}, goals = new Set((data.target_words || []).map(norm));
+  const words = [...new Set([...data.new_words, ...(data.target_words || [])])];
+  const problems = [];
+  for (const w of words) {
+    if (!meanings[w]) { problems.push(`${w}: no meaning from /talk`); continue; }
+    for (const where of ["log", "bubble"]) {
+      const m = shown[where].find((x) => norm(x.word) === norm(w));
+      if (!m) { problems.push(`${w}: not marked in the ${where}`); continue; }
+      if (m.meaning !== meanings[w]) problems.push(`${w}: ${where} meaning ${m.meaning} != ${meanings[w]}`);
+      if (!m.under.includes(meanings[w]) && m.under !== "attr(data-meaning)") problems.push(`${w}: ${where} draws ${m.under}`);
+      if (m.height < m.font * 1.8) problems.push(`${w}: ${where} mark ${m.height}px high, no room for the meaning under it`);
+      if (goals.has(norm(w)) !== /goal|目标/.test(m.above)) problems.push(`${w}: ${where} goal mark ${m.above}`);
+    }
+    const b = shown.buttons.find((x) => x.text === "＋ " + w);
+    if (!b || b.meaning !== meanings[w]) problems.push(`${w}: "＋" button shows ${b && b.meaning}`);
+  }
+  measurements.labels = measurements.labels || [];
+  measurements.labels.push({ scenario: sc.name, line: data.line, new_words: data.new_words, target_words: data.target_words,
+                             meanings, problems });
+  await check(sc, `${label}: ${words.length ? `labelled with meanings: ${words.map((w) => `${w} = ${meanings[w]}`).join(", ")}`
+                                            : "no new word, nothing to label"}`,
+              problems.length === 0, { words, meanings, problems, shown_in_log: shown.log });
+  return words.length;
+}
+
+// Page only (canned /talk): an English line with a lesson word and a new word, labelled; a tap opens the whole meaning.
+async function labelsCanned(browser) {
+  const sc = await scenario(browser, "W-labels-canned", "Word labels: meanings under new words, goal mark on a lesson word (canned answer, page only)");
+  const data = { line: "Here is your napkin and a croissant.", source: "race", new_words: ["napkin", "croissant"],
+                 target_words: ["napkin"], meanings: { napkin: "餐巾; 餐巾纸; 尿布", croissant: "羊角面包; 新月形面包" },
+                 learned: [], ended: false, turn_ms: 0, attempts: [] };
+  await sc.page.route("**/api/talk", (route) => route.fulfill({ status: 200, contentType: "application/json",
+                                                                 body: JSON.stringify(data) }));
+  await quickStart(sc, LOCAL, `e2e-${STAMP}-labels`);
+  await caption(sc.page, `Start: the (canned) line "${data.line}": napkin a lesson word, croissant another new word`);
+  await sc.page.click("#start");
+  await sc.page.waitForSelector("#log .said.partner");
+  await sleep(1500);
+  await checkLabels(sc, data, "canned line");
+  await caption(sc.page, "Tap the word: its whole meaning opens (mobile friendly)");
+  const mark = sc.page.locator("#log .said.partner mark.new").first();
+  await mark.click();
+  await sleep(800);
+  const opened = await mark.evaluate((m) => ({ open: m.classList.contains("open"), expanded: m.getAttribute("aria-expanded") }));
+  await mark.click();
+  const closed = await mark.evaluate((m) => m.classList.contains("open"));
+  await check(sc, "a tap opens and closes the meaning", opened.open && opened.expanded === "true" && !closed, { opened, closed });
+  await finish(sc);
+}
+
+// Real GPU + real voice: a learner who knows only greetings (and has a lesson) talks; every line is checked for scope
+// and labels, and the partner's voice the page played is laid onto the video (<name>-with-audio.mp4).
+// E2E_REPLAY=<file>: a JSON list of an earlier real run's /talk answers, given back in order (no scene GPU), so the
+// page, its labels and its voice path can be recorded again; such a run is named W-words-<lang>-replay.
+async function wordsTalk(browser, lang) {
+  const replay = process.env.E2E_REPLAY ? JSON.parse(fs.readFileSync(process.env.E2E_REPLAY, "utf8")) : null;
+  const sc = await scenario(browser, `W-words-${lang}${replay ? "-replay" : ""}`, `Word labels with meanings, ${replay
+    ? "the lines of a real GPU run replayed" : "real GPU"}, ${lang === "en"
+    ? "a Chinese speaker learning English" : "an English speaker learning Chinese"} who knows only greetings + a lesson`,
+    AUDIO_TAP);
+  if (replay) await sc.page.route("**/api/talk", (route) => route.fulfill({ status: 200, contentType: "application/json",
+                                                                          body: JSON.stringify(replay.shift() || {}) }));
+  sc.learner = `e2e-${STAMP}-words${lang}`;
+  const greetings = lang === "en" ? "hi\nhello\nbye" : "你好\n再见";
+  await sc.page.goto(LOCAL);
+  await caption(sc.page, sc.title);
+  await sleep(1200);
+  await pickPair(sc, LESSONS[lang].option);
+  await signIn(sc, sc.learner);
+  await addWords(sc, greetings);
+  await caption(sc.page, "Step 3: the Plan step: paste a lesson");
+  await sc.page.click("#toPlan");
+  await sc.page.waitForSelector("#plan:not([hidden])");
+  await sc.page.waitForFunction(() => document.getElementById("goal").options.length > 0, null, { timeout: TURN_TIMEOUT });
+  await sc.page.fill("#lesson", lessonText(lang));
+  await sc.page.click("#scan");
+  await sc.page.waitForFunction(() => Number(document.getElementById("targetCount").textContent) > 0, null, { timeout: TURN_TIMEOUT });
+  await sleep(1000);
+  await sc.page.click("#toPractice");
+  await sc.page.waitForSelector("#practice:not([hidden])");
+  await sleep(800);
+  const lines = lang === "en" ? ["Hi!", "I want a coffee, please.", "Some milk, please.", "Thank you!", "Bye!"]
+                              : ["你好！", "我要一杯咖啡。", "一点牛奶。", "谢谢！", "再见！"];
+  const acts = [["opening line", () => sc.page.click("#start")], ...lines.map((s) => [`after "${s}"`, () => say(sc, s)])];
+  let labelled = 0;
+  for (const [i, [label, act]] of acts.entries()) {
+    const before = await sc.page.evaluate(() => window.__played.length);
+    await caption(sc.page, `Partner line ${i + 1} (${label}): real GPU, read aloud`);
+    const data = await checkLine(sc, await partnerLine(sc, act), `line ${i + 1}`);
+    if (await checkLabels(sc, data, `line ${i + 1}`)) labelled++;
+    // let the line's audio play to its end, on the video too (no sound on this machine: SILENCE)
+    await sc.page.waitForFunction((n) => window.__played.length > n, before, { timeout: 15_000 }).catch(() => {});
+    const played = await sc.page.evaluate((n) => window.__played.slice(n).map((p) => ({ ...p, pcm: undefined })), before);
+    const lastEnd = played.length ? Math.max(...played.map((p) => p.wall + (p.when - p.now + p.duration) * 1000)) : 0;
+    await sleep(Math.max(0, lastEnd - Date.now()) + 800);
+  }
+  await check(sc, "at least one line had labelled new words", labelled > 0 ? true : "NOT EXERCISED", { lines_labelled: labelled });
+  const played = await sc.page.evaluate(() => window.__played);
+  await finish(sc);
+  saveAudio(sc, played);
+  const video = path.join(OUT, `${sc.name}-with-audio.mp4`);
+  let audio = { muxed: fs.existsSync(video), chunks: played.length };
+  if (audio.muxed) {
+    const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,duration",
+                                                      "-of", "json", video]).toString());
+    // volumedetect prints to stderr; "not silent" = the loudest sample above -50 dB (silence is -91 dB)
+    const detect = spawnSync("ffmpeg", ["-hide_banner", "-i", video, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"],
+                             { encoding: "utf8" }).stderr || "";
+    const dB = (name) => Number((detect.match(new RegExp(`${name}: (-?[0-9.]+) dB`)) || [])[1]);
+    audio = { ...audio, streams: probe.streams, mean_volume_db: dB("mean_volume"), max_volume_db: dB("max_volume") };
+  }
+  const voiced = audio.muxed && audio.streams.some((x) => x.codec_type === "audio") && audio.max_volume_db > -50;
+  results.push({ scenario: sc.name, check: "the video carries the partner's voice (ffprobe: audio stream; volumedetect: not silent)",
+                 result: voiced ? "PASS" : "FAIL", evidence: audio });
+  log(`${voiced ? "PASS" : "FAIL"} [${sc.name}] video carries the partner's voice -- ${JSON.stringify(audio)}`);
+}
+
 const measurements = { lines: [], reads: [] };
 
 const SCENARIOS = {
@@ -903,11 +1255,19 @@ const SCENARIOS = {
   "P-pdf-en": (b) => upload(b, "en", "pdf"), "P-pdf-zh": (b) => upload(b, "zh", "pdf"),
   "P-photo-en": (b) => upload(b, "en", "photo"), "P-photo-zh": (b) => upload(b, "zh", "photo"),
   "D-signup": signupPrompt, "G-goal-mark": goalMark,
+  "spoken-conversation-en": (b) => spoken(b, { name: "spoken-conversation-en", suffix: "sen", language: "en",
+    title: "Speaking: a whole conversation in English, every learner line spoken (speech recognition on our GPU)",
+    option: "中文 → English（我在学英语）",
+    words: "hello\nhi\nthank you\nhow much is it\nI want a latte please\nbye\ncoffee\ntea\nmilk\nsugar\ncard\ngood\nsee you" }),
+  "spoken-conversation-zh": (b) => spoken(b, { name: "spoken-conversation-zh", suffix: "szh", language: "zh",
+    title: "Speaking: a whole conversation in Chinese, every learner line spoken (speech recognition on our GPU)",
+    option: "English → 中文 (learning Chinese)", words: "你好\n谢谢\n我要一杯拿铁\n多少钱\n再见\n咖啡\n茶\n好的" }),
+  "W-labels-canned": labelsCanned, "W-words-en": (b) => wordsTalk(b, "en"), "W-words-zh": (b) => wordsTalk(b, "zh"),
 };
 
 (async () => {
   const names = process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(SCENARIOS);
-  const browser = await chromium.launch({ executablePath: CHROME, headless: true, slowMo: 200, args: ["--mute-audio"] });
+  const browser = await chromium.launch({ executablePath: CHROME, headless: true, slowMo: 200, args: ["--mute-audio", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream"] });
   for (const name of names) {
     try { await SCENARIOS[name](browser); }
     catch (e) { results.push({ scenario: name, check: "scenario ran to the end", result: "FAIL", evidence: e.message });

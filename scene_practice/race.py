@@ -96,6 +96,7 @@ class Turn:
     target_words: list[str] = field(default_factory=list)   # of the new words, those the learner is learning now
     ended: bool = False          # the learner said goodbye, so this line closes the scene
     learned: list[str] = field(default_factory=list)        # targets the learner used in their line: now known
+    meanings: dict[str, str] = field(default_factory=dict)  # new word -> short meaning in the learner's language
 
 # Only when the learner has target words; it goes AFTER the scene and learner data, so the shared start is unchanged.
 TARGETS_RULE = """`learner_is_learning` lists words this learner is learning now. When one fits what you say, use it:

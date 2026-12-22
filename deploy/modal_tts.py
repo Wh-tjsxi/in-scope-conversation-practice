@@ -28,7 +28,8 @@ from pathlib import Path
 
 import modal
 
-APP_NAME = "scene-practice-tts-us"
+# SCENE_TEST_NAME=<name>: a temporary copy for measurements ("scene-practice-tts-us-<name>"), never the live app.
+APP_NAME = "scene-practice-tts-us" + (f"-{os.environ['SCENE_TEST_NAME']}" if os.environ.get("SCENE_TEST_NAME") else "")
 REGION = "us"
 MODEL = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
 SCALEDOWN_SECONDS = 120

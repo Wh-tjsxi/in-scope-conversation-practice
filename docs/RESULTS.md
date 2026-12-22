@@ -94,3 +94,41 @@ From vLLM's logs, measured on the earlier trial app with the same image and sett
 - **Not measured yet:** real learners (who pause to listen and speak); a learner's own device far from the server;
   where exactly the GPU tops out at ~22 lines a second (GPU or the API's Python process).
 - **Cold start is still about 2 minutes.** Next lever: Modal's GPU memory snapshots.
+
+## Speaking (2026-12-22): speech recognition on the chat GPU
+
+Whisper large-v3-turbo (MIT) served by vLLM 0.35.0 as a 2nd process in the chat container (`SCENE_ASR=1`: chat
+`--gpu-memory-utilization 0.75`, speech 0.15). Temporary test apps (`scene-practice-vllm-speak`, 1 L4), measured from
+a laptop in the US east. Raw: `bench/results/load-32-1797920589.jsonl` (baseline), `-1797921145` (A), `-1797921298` (B);
+`proofs/speak/hear-latency.json`; `proofs/speak/e2e/run-20261222-063546.log`.
+
+**Start:** chat model up after 98.2 s of the container start; Whisper loads in 3.6 s (1.51 GiB) but its compile and
+graph capture end about 90 s after the chat model is up. `/hear` waits for it (up to 45 s), then answers 503.
+
+**Speech recognition alone, warm, one clip at a time** (12 clips per language, macOS voices, 1.9–4.1 s, 2 rounds):
+
+| | ASR in vLLM p50 / p90 | laptop round trip p50 / p90 | exact transcripts | char error rate |
+|---|---|---|---|---|
+| English | 118 / 127 ms | 451 / 673 ms | 24 / 24 | 0.000 |
+| Mandarin | 123 / 131 ms | 508 / 666 ms | 20 / 24 (茶→啥, 坐→做) | 0.047 |
+
+Mandarin comes back in simplified characters (with the simplified-character prompt; not tested without it).
+
+**Effect on the chat, 32 learners, 60 s, no think time, own word lists** (`bench/run.py load --unique-words`):
+
+| run | turns/s | full replies | client p50 / p95 | server turn p50 / p95 | ASR p50 under load |
+|---|---|---|---|---|---|
+| chat alone (memory 0.9) | 19.4 | 92.1% | 1261 / 3787 ms | 659 / 932 ms | — |
+| A: Whisper loaded, idle (0.75 + 0.15) | 11.9 | 91.2% | 1744 / 7202 ms | 628 / 927 ms | — |
+| B: every learner line spoken first (`--hear`) | 3.9 | 54.3% | 1541 / 15615 ms | 931 / 1003 ms | 1630 ms (p95 2864) |
+
+- A: the memory split costs the chat nothing measurable on the GPU (same server turn time, 0 preemptions in both). Its
+  lower turn rate comes from time outside the turn (`last_try_ms` p95 6162 vs 1557 ms); one run each, cause not known.
+- B: at full load the two vLLM processes fight for the GPU: speech recognition goes from 118 ms to 1.6 s and full replies
+  fall to 54%. This is the worst case (32 learners speaking with no pause, ~4 spoken lines a second). Not measured: a
+  realistic speaking pace (`--think`), the voice container as the alternative host, or a separate speech GPU.
+
+**Real spoken turns through the page** (local site, real chat+speech GPU, 5 English turns before the run was stopped):
+upload + ASR + back 468–1191 ms (p50 783), ASR 115–197 ms (p50 131), page work 2–9 ms, /talk 521–755 ms (p50 602).
+"Stops speaking -> partner's first sound" could NOT be measured: the temporary voice app restarted during its start
+(model loaded at 06:42, 16 min after the first request) and never answered within the budget ($0.50); stopped.

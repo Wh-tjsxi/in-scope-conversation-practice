@@ -88,3 +88,28 @@ Each rule is a test in `tests/test_scene_rules.py` or `tests/test_race.py`.
 | caches on a Volume, FlashInfer sampler off | cold start 280.7 → 121.1 s | RESULTS.md |
 | scale to zero after 120 s | asleep costs nothing | `deploy/modal_vllm.py` |
 | API and vLLM in one container | with the 3 attempts crossing Modal's public proxy, 32 learners got almost only backup lines while vLLM sat idle; now 1 request per turn crosses it | RESULTS.md |
+
+## Speaking (the main way to practise)
+
+The learner taps one big button, speaks (at most 15 s; a level meter shows the mic hears them), taps again. The page
+turns the recording into 16 kHz mono 16-bit WAV itself (`web/static/speak/record.js`: raw Web Audio samples,
+resampled in the page, so Safari's mp4/aac and Chrome's webm/opus never matter), sends it to
+`POST /api/learners/{id}/hear`, shows the text as the learner's line and sends it at once. Typing is a small "or type" link.
+
+| Choice | Why | Evidence |
+|---|---|---|
+| speech recognition on OUR GPU, with vLLM | founder, 2026-12-22 ("Our GPU via vLLM (server)") | — |
+| Whisper large-v3-turbo (MIT, 809M) | listed by vLLM 0.35.0 for `/v1/audio/transcriptions`; 1.6 GB, so it fits beside the chat model | RESULTS.md "Speaking" |
+| on the chat GPU, as a 2nd vLLM process (chat 0.75 + speech 0.15 of memory) | that GPU is awake for the whole conversation, so a spoken line never waits for another wake; measured cost to the chat | RESULTS.md "Speaking" |
+| one strict upload format (16 kHz mono PCM WAV, ≤ 15 s, ≤ 481 KB) | the server parses a header and never runs a decoder on uploaded bytes | `tests/test_hear.py` |
+| send at once; "Fix" takes the line back until the reply arrives | an undo pause would add its whole length to every turn; a mis-heard line is the exception | `e2e` spoken scenarios |
+| `transcribe(blob, language)` with two implementations | server (default) or in the browser (`?speech=device`, the earlier on-device Whisper): one setting | `web/static/speak/speak.js` |
+
+| Case | Behaviour | Test |
+|---|---|---|
+| not a 16 kHz mono 16-bit WAV, wrong content type | 415, the recognizer is never called | `test_bad_requests_never_reach_the_recognizer` |
+| longer than 15 s or bigger than 481 KB | 413, refused by the site before anything is read on, and again by the API | `test_the_site_refuses_bad_audio_before_the_api` |
+| speech model still starting after a wake | the API waits for it, up to 45 s, inside the one request (a page retry would count against the per-minute limit); then 503 + Retry-After 2, and the page retries and says "starting" | `test_a_line_spoken_while_the_speech_model_starts_waits_for_it_in_one_request`, `test_a_recognizer_that_is_still_starting_is_503_with_retry_after_and_a_failure_is_502` |
+| another learner's id | 403 (signed in), same owner check as the other routes | `test_a_signed_in_learner_can_only_send_their_own_voice` |
+| audio kept? | no: held in memory for the one request, never written, never logged (`--no-access-log`) | `scene_practice/hearing.py` |
+| mic blocked / no mic / no Web Audio | a clear message; typing still works | `web/static/index.html` |

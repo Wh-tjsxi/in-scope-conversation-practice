@@ -244,8 +244,16 @@ form.say{display:flex;gap:var(--s2);padding:var(--s3);border-top:1px solid var(-
 form.say input{border-radius:999px;padding-left:16px}
 form.say .btn{border-radius:999px;padding:11px 18px}
 form.say .btn svg{width:16px;height:16px}
-form.say .btn.mic{padding:11px 14px;gap:6px;font-variant-numeric:tabular-nums}
-form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+form.say[hidden],.speak[hidden]{display:none}
+/* Speaking first: one big button (tap to start, tap to stop), a level meter in it, typing as a small link below. */
+.speak{display:flex;flex-direction:column;align-items:center;gap:var(--s1);padding:var(--s3) var(--s3) var(--s2);border-top:1px solid var(--line);background:var(--surface)}
+.btn.talk{width:100%;max-width:420px;justify-content:center;gap:10px;padding:16px 22px;border-radius:999px;font-size:18px;position:relative;overflow:hidden;font-variant-numeric:tabular-nums}
+.btn.talk svg{width:22px;height:22px;flex:none}
+.btn.talk.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.talk .level{position:absolute;left:0;bottom:0;height:5px;width:100%;background:rgba(255,255,255,.85);transform-origin:left;transform:scaleX(var(--level,0));transition:transform 80ms linear}
+.btn.talk:not(.on) .level{display:none}
+.linkish{background:none;border:0;padding:4px 8px;color:var(--mute);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+.said .fix{margin-left:var(--s2);font-size:13px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
 .chat .msg{margin:0;padding:0 var(--s4) var(--s2);min-height:0}
 .chat .msg:empty{display:none}
 
@@ -395,16 +403,19 @@ form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--acce
     <div class="stage-bar">
       <button class="btn" id="start" data-t="startScene">Start the scene</button>
       <label class="switch"><input type="checkbox" id="speak" checked> <span data-t="readAloud">read Mia's lines aloud</span></label>
-      <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word · tap ＋ to save it</span>
+      <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word, its meaning under it · tap ＋ to save it</span>
         · <mark class="new target" id="legendGoal">word</mark> <span data-t="legendGoal">= a word from your lesson</span></p>
     </div>
   </div>
   <div class="chat">
     <div class="log" id="log" aria-live="polite" data-empty=""></div>
     <div class="goals" id="goals" aria-live="polite"></div>
-    <form class="say" id="sayForm">
-      <input id="line" type="text" maxlength="300" autocomplete="off" placeholder="Type what you say to Mia…" disabled>
-      <button class="btn quiet mic" id="mic" type="button" hidden disabled><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" fill="currentColor"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="micLabel"></span></button>
+    <div class="speak" id="speakBox">
+      <button class="btn talk" id="talk" type="button" disabled><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" fill="currentColor"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="talkLabel" data-t="talk">Tap to speak</span><span class="level" aria-hidden="true"></span></button>
+      <button class="linkish" id="orType" type="button" data-t="orType">or type</button>
+    </div>
+    <form class="say" id="sayForm" hidden>
+      <input id="line" type="text" maxlength="300" autocomplete="off" placeholder="Your line to Mia…" disabled>
       <button class="btn" id="send" disabled><span data-t="say">Say</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </form>
     <p class="msg" id="practiceMsg"></p>
@@ -421,6 +432,7 @@ form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--acce
 </dialog>
 
 <script src="/voice/voice.js"></script>
+<script src="/words/meanings.js"></script>
 <script>
 "use strict";
 const MAX_TURNS = 40;
@@ -467,8 +479,8 @@ const TEXT = {
     wordsHint: "Paste a word list or any text you've studied, or upload a .txt.",
     addWords: "Add these words", upload: "Upload .txt", goPractice: "Go practise →", startScene: "Start the scene",
     startAgain: "Start again", readAloud: "Read {name}'s lines aloud",
-    legend: "= a new word · tap ＋ to save it",
-    say: "Say", sayHolder: "Type what you say to {name}…", greet: "Press \"Start the scene\" and {name} will greet you.",
+    legend: "= a new word, its meaning under it · tap ＋ to save it",
+    say: "Say", sayHolder: "Your line to {name}…", greet: "Press \"Start the scene\" and {name} will greet you.",
     saving: "Saving…", signinFail: "Could not sign in: ", nothing: "Nothing to add yet: paste or upload some text.",
     added: "Added {added} new (you now know {total} words and phrases).", saveFail: "Could not save: ",
     noWords: "No words yet. Add some so {name} knows what you know.", loadFail: "Could not load your words: ",
@@ -477,14 +489,12 @@ const TEXT = {
     sceneEnd: "That's the end of this scene. Press Start the scene to go again.", practising: "Practising as {name}",
     switch: "Switch", place: "At the coffee shop", preview: "Preview", known: "known", newTag: "new",
     yourWords: "Your words", emptyLog: "Your conversation shows up here.",
-    micTitle: "Speak instead of typing (your voice stays on this device)",
+    talk: "Tap to speak", talkStop: "Tap when done · {s}s", talkHearing: "Getting your words…", orType: "or type",
+    talkWarming: "Speech recognition is starting…", talkNothing: "Didn't catch that. Try again, a little closer to the mic.",
+    talkDenied: "The microphone is blocked. Allow it in the browser's site settings, or type.",
+    talkNoMic: "No microphone found. You can type instead.", talkUnsupported: "This browser can't record here. You can type instead.",
+    talkFail: "Couldn't hear that: ", fix: "Fix", fixTitle: "Heard wrong? Take it back and edit it",
     micLoading: "Getting speech recognition ready (one-time download, {mb} MB)… {pct}%",
-    micListening: "Listening… tap the mic again when you're done (up to 15 s).",
-    micHeard: "Check the text, fix it if needed, then press Say.", micNothing: "Didn't catch that. Try again, a little closer to the mic.",
-    micDenied: "The microphone is blocked. Allow it in your browser's site settings, or keep typing.",
-    micNoMic: "No microphone found. You can keep typing.",
-    micFail: "Speech recognition could not start on this device. You can keep typing.",
-    micUnsupported: "This browser can't do speech recognition here. You can keep typing.",
     stepPlan: "Plan", next: "Next →", planTitle: "Your lesson", planHint: "Add what you're studying. We pick the words to practise.",
     goalLabel: "Goal", scan: "Make my plan", uploadLesson: "Upload .txt, PDF or photo", youllPractise: "You'll practise",
     toLearn: "Words to learn", youKnow: "Words you know", startPlan: "Start →", legendGoal: "= a word from your lesson",
@@ -512,8 +522,8 @@ const TEXT = {
     wordsHint: "粘贴单词表或学过的文字，或上传 .txt 文件。",
     addWords: "添加这些单词", upload: "上传 .txt", goPractice: "去练习 →", startScene: "开始场景",
     startAgain: "重新开始", readAloud: "朗读{name}的话",
-    legend: "= 生词 · 点 ＋ 加入我的单词",
-    say: "说", sayHolder: "输入你想对{name}说的话…", greet: "点击“开始场景”，{name}会和你打招呼。",
+    legend: "= 生词，下面是意思 · 点 ＋ 加入我的单词",
+    say: "说", sayHolder: "你想对{name}说的话…", greet: "点击“开始场景”，{name}会和你打招呼。",
     saving: "保存中…", signinFail: "登录失败：", nothing: "还没有内容：请粘贴或上传文字。",
     added: "新增 {added} 个（你现在认识 {total} 个单词和短语）。", saveFail: "保存失败：",
     noWords: "还没有单词。添加一些，让{name}知道你认识什么。", loadFail: "无法加载你的单词：",
@@ -521,14 +531,12 @@ const TEXT = {
     waking: "正在唤醒练习服务器……没人练习时 GPU 会休眠，第一句可能需要约 2 分钟。",
     sceneEnd: "这个场景结束了。点击“开始场景”再来一次。", practising: "练习者：{name}", switch: "切换",
     place: "在咖啡店", preview: "示例", known: "认识", newTag: "生词", yourWords: "你的单词", emptyLog: "对话会显示在这里。",
-    micTitle: "用说的代替打字（声音只留在这台设备上）",
+    talk: "点一下，开口说", talkStop: "说完再点 · {s} 秒", talkHearing: "正在识别…", orType: "或者打字",
+    talkWarming: "语音识别正在启动…", talkNothing: "没听清楚。靠近麦克风再试一次。",
+    talkDenied: "麦克风被禁止了。请在浏览器的网站设置里允许，或者打字。",
+    talkNoMic: "没有找到麦克风。你可以打字。", talkUnsupported: "这个浏览器在这里无法录音。你可以打字。",
+    talkFail: "没听到：", fix: "改一下", fixTitle: "听错了？撤回并修改",
     micLoading: "正在准备语音识别（只需下载一次，{mb} MB）… {pct}%",
-    micListening: "正在听… 说完再点一下麦克风（最长 15 秒）。",
-    micHeard: "检查一下文字，需要的话改一改，再点“说”。", micNothing: "没听清楚。靠近麦克风再试一次。",
-    micDenied: "麦克风被禁止了。请在浏览器的网站设置里允许，或者继续打字。",
-    micNoMic: "没有找到麦克风。你可以继续打字。",
-    micFail: "这台设备无法启动语音识别。你可以继续打字。",
-    micUnsupported: "这个浏览器在这里不支持语音识别。你可以继续打字。",
     stepPlan: "计划", next: "下一步 →", planTitle: "你的课文", planHint: "加入你正在学的内容，我们挑出要练的词。",
     goalLabel: "目标", scan: "生成计划", uploadLesson: "上传 .txt、PDF 或照片", youllPractise: "你要练习",
     toLearn: "要学的词", youKnow: "你认识的词", startPlan: "开始 →", legendGoal: "= 课文里的词",
@@ -633,11 +641,12 @@ $("region").onchange = async () => {
 };
 
 const RETRY_ON = [429, 502, 503];   // busy (the server's admission control) or a front-door hiccup
-async function api(method, path, body, onRetry) {
+async function api(method, path, body, onRetry, signal) {
   let answer;
   for (let tries = 0; ; tries++) {
     answer = await fetch("/api" + path, {
       method, headers: {"Content-Type": "application/json", "X-Scene-Region": region}, body: body === undefined ? undefined : JSON.stringify(body),
+      signal,
     });
     if (!RETRY_ON.includes(answer.status) || tries === 8) break;
     // A long Retry-After is the site's rate limit or a daily allowance, not a busy moment: say so instead of retrying.
@@ -865,11 +874,13 @@ $("lessonFile").labels[0].onkeydown = (event) => {
 };
 
 // A partner line with its new words marked, as text nodes only (no HTML from the model ever reaches the page). A new
-// word from the learner's lesson (targetWords) is marked as a goal.
-function markedLine(text, newWords, targetWords = []) {
+// word from the learner's lesson (targetWords) is marked as a goal. meanings ({word: meaning}, from /talk) label each
+// mark (/words/meanings.js).
+function markedLine(text, newWords, targetWords = [], meanings = {}) {
   const fragment = document.createDocumentFragment();
   const key = (w) => w.toLowerCase().replace(/\u2019/g, "'").replace(/\s+/g, "");
   const goals = new Set(targetWords.map(key));
+  const meaningOf = new Map(Object.entries(meanings || {}).map(([w, m]) => [key(w), m]));
   // English words match whole words only; a Chinese word matches where its characters appear.
   const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['\u2019]");
   const parts = [...new Set(newWords)].sort((a, b) => b.length - a.length)
@@ -879,6 +890,7 @@ function markedLine(text, newWords, targetWords = []) {
     fragment.append(text.slice(last, m.index));
     const mark = document.createElement("mark"); mark.className = goals.has(key(m[0])) ? "new target" : "new";
     mark.textContent = m[0];
+    if (window.SceneWords) SceneWords.label(mark, meaningOf.get(key(m[0])));
     fragment.append(mark); last = m.index + m[0].length;
   }
   fragment.append(text.slice(last));
@@ -888,12 +900,13 @@ function markedLine(text, newWords, targetWords = []) {
 function addToLog(who, text, extra) {
   const item = document.createElement("div");
   item.className = "said " + who;
-  if (who === "partner") item.append(markedLine(text, extra.newWords, extra.targetWords)); else item.textContent = text;
+  if (who === "partner") item.append(markedLine(text, extra.newWords, extra.targetWords, extra.meanings)); else item.textContent = text;
   if (who === "partner") {
     if (extra.newWords.length) {
       const adds = document.createElement("div"); adds.className = "adds";
       for (const w of extra.newWords) {
         const b = document.createElement("button"); b.textContent = "＋ " + w; b.title = t("addTitle"); b.dataset.tag = t("newTag");
+        if (window.SceneWords) SceneWords.button(b, (extra.meanings || {})[w]);
         b.onclick = async () => {
           if (b.classList.contains("done")) return;
           try { await addEntries([w]); b.textContent = "✓ " + w; b.classList.add("done"); }
@@ -909,6 +922,7 @@ function addToLog(who, text, extra) {
   }
   $("log").append(item); $("log").scrollTop = $("log").scrollHeight;
   if (narrow.matches) item.scrollIntoView({block: "nearest"});   // phones: the page scrolls, not the log
+  return item;
 }
 const narrow = matchMedia("(max-width: 899px)");
 
@@ -920,9 +934,9 @@ function face(how, ...args) {
 // Read aloud: the partner's open-model voice (/api/speak, played by /voice/voice.js); if it is refused, fails, or sends
 // no sound within 1.5 s (its GPU wakes slowly; that request keeps waking it), the browser's own voice says the line.
 let lineNo = 0;
-async function miaSays(text, newWords, targetWords) {
+async function miaSays(text, newWords, targetWords, meanings) {
   const bubble = $("bubble");
-  bubble.classList.remove("waiting"); bubble.replaceChildren(markedLine(text, newWords, targetWords));
+  bubble.classList.remove("waiting"); bubble.replaceChildren(markedLine(text, newWords, targetWords, meanings));
   $("mia").classList.add("talking");
   const quiet = () => $("mia").classList.remove("talking");
   const n = ++lineNo;
@@ -945,7 +959,7 @@ async function miaSays(text, newWords, targetWords) {
 function busy(on, note) {
   practiceBusy = on;
   face("wait", on);
-  $("line").disabled = on; $("send").disabled = on; $("start").disabled = on;
+  $("line").disabled = on; $("send").disabled = on; $("start").disabled = on; $("talk").disabled = on;
   if (note !== undefined) { $("bubble").classList.add("waiting"); $("bubble").textContent = note; }
 }
 
@@ -957,14 +971,22 @@ async function partnerTurn() {
   await ensureLearner();
   busy(true, "…");
   const started = performance.now();
-  const turn = await api("POST", "/talk", {learner_id: learner, scene_id: sceneId(), conversation},
-                         () => busy(true, t("serverBusy")));
+  const pending = takeBack = new AbortController();
+  let turn;
+  try {
+    turn = await api("POST", "/talk", {learner_id: learner, scene_id: sceneId(), conversation},
+                     () => busy(true, t("serverBusy")), pending.signal);
+  } finally {
+    if (takeBack === pending) takeBack = null;
+    for (const fix of $("log").querySelectorAll(".said .fix")) fix.remove();   // too late to take a line back now
+  }
   const ms = Math.round(performance.now() - started);
   conversation.push({who: "partner", text: turn.line});
   if (turn.learned?.length) learnedWords(turn.learned);
   const targetWords = turn.target_words || [];
-  addToLog("partner", turn.line, {newWords: turn.new_words, targetWords, ms, source: turn.source});
-  miaSays(turn.line, turn.new_words, targetWords);
+  addToLog("partner", turn.line, {newWords: turn.new_words, targetWords, meanings: turn.meanings, ms,
+                                    source: turn.source});
+  miaSays(turn.line, turn.new_words, targetWords, turn.meanings);
   if (turn.ended) askToSignUp();
 }
 
@@ -1013,6 +1035,7 @@ async function safely(work) {
   $("practiceMsg").textContent = ""; $("practiceMsg").className = "msg";
   try { await work(); }
   catch (e) {
+    if (e.name === "AbortError") return;           // the learner took their line back ("Fix"): nothing went wrong
     $("practiceMsg").textContent = t("wrong") + e.message; $("practiceMsg").className = "msg bad";
     if (e.limit === "visitor_day") askToSignUp();
   }
@@ -1020,8 +1043,9 @@ async function safely(work) {
     busy(false);
     const full = conversation.length >= MAX_TURNS - 1;
     $("line").disabled = full || !conversation.length; $("send").disabled = $("line").disabled;
+    $("talk").disabled = $("line").disabled;
     if (full) { $("practiceMsg").textContent = t("sceneEnd"); askToSignUp(); }
-    if (!$("line").disabled) $("line").focus();
+    if (!$("line").disabled && !$("sayForm").hidden) $("line").focus();
   }
 }
 
@@ -1030,14 +1054,43 @@ $("start").onclick = () => safely(async () => {
   await partnerTurn();
 });
 
+// The learner's line, spoken or typed, goes to the partner at once. A spoken line shows a "Fix" button until the reply
+// arrives: it takes the line back (the request is cancelled) and puts it in the type box to edit. Sending at once
+// rather than after an undo pause keeps every turn as fast as a typed one; a mis-heard line is the exception.
+let takeBack = null;          // the AbortController of the partner turn in progress
+function sendLine(text, spoken) {
+  conversation.push({who: "learner", text});
+  const item = addToLog("learner", text, {});
+  if (spoken) {
+    const fix = el("button", "fix", t("fix")); fix.type = "button"; fix.title = t("fixTitle");
+    fix.onclick = () => {
+      if (!takeBack) return;
+      takeBack.abort(); takeBack = null;
+      for (let i = conversation.length - 1; i >= 0; i--) {
+        if (conversation[i].who === "learner" && conversation[i].text === text) { conversation.splice(i, 1); break; }
+      }
+      item.remove(); busy(false);
+      $("line").disabled = $("send").disabled = $("talk").disabled = false;
+      showTyping(text);
+    };
+    item.append(fix);
+  }
+  safely(partnerTurn);
+}
+function showTyping(text) {
+  $("sayForm").hidden = false; $("orType").hidden = true;
+  if (text !== undefined) $("line").value = text;
+  if (!$("line").disabled) $("line").focus();
+}
+$("orType").onclick = () => showTyping();
+$("goals").addEventListener("click", (e) => { if (e.target.closest("button")) showTyping(); }, true);   // "try saying" chips type into the box
+
 $("sayForm").onsubmit = (event) => {
   event.preventDefault();
   const text = $("line").value.trim();
   if (!text) return;
   $("line").value = "";
-  conversation.push({who: "learner", text});
-  addToLog("learner", text, {});
-  safely(partnerTurn);
+  sendLine(text, false);
 };
 
 // ---------- The preview: a scripted conversation in the practised language, no network ----------
@@ -1162,50 +1215,57 @@ try {
 } catch (problem) { console.info("partner face off:", problem && problem.message); }
 </script>
 <script type="module">
-// The learner's microphone (source: web/mic_src/entry.ts): speech becomes text INSIDE the browser (Whisper, open model),
-// no audio is uploaded. Tap to start, tap again to stop (15 s at most); the text goes into the box to check, never sent
-// by itself. The model downloads on the first tap only. Any failure explains itself; typing always keeps working.
-const btn = document.getElementById("mic"), line = document.getElementById("line"), note = document.getElementById("practiceMsg");
+// Speaking first (web/static/speak/): tap the big button, speak (15 s at most, a level meter shows the mic hears you),
+// tap again; the line is turned into text (default: on our GPU; ?speech=device: inside the browser), shown as the
+// learner's line and sent at once ("Fix" takes it back while the partner thinks). The mic permission is asked on the
+// first tap. Any failure explains itself; typing ("or type") always works.
+const talkBtn = document.getElementById("talk"), note = document.getElementById("practiceMsg");
 try {
-  const {createMic, micUnsupported} = await import("/mic/mic.js");
-  const unsupported = micUnsupported();
-  let busy = false;
-  const label = (text) => { document.getElementById("micLabel").textContent = text; };
-  const sync = () => { btn.title = t("micTitle"); btn.setAttribute("aria-label", btn.title); if (!busy) btn.disabled = line.disabled; };
-  new MutationObserver(sync).observe(line, {attributes: true, attributeFilter: ["disabled"]});
-  new MutationObserver(sync).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
-  const mic = createMic((s) => {
-    if (s.kind === "loading" && s.total) {
-      const pct = Math.floor(100 * s.loaded / s.total);
-      if (busy && !mic.recording) { label(pct + "%"); note.textContent = t("micLoading", {mb: Math.round(s.total / 1e6), pct}); }
-    } else if (s.kind === "recording") {
-      btn.classList.add("on"); label(Math.ceil(15 - s.seconds) + "s");
-    } else if (s.kind === "transcribing") {
-      btn.classList.remove("on"); label("…");
-    }
+  const speak = await import("/speak/speak.js");
+  const say = (key, values) => { note.className = "msg"; note.textContent = t(key, values); };
+  const label = (key, values) => { document.getElementById("talkLabel").textContent = t(key, values); };
+  const transcriber = speak.makeTranscriber(speak.speechSetting(), {
+    learner: () => learner, region: () => region, onWait: () => say("talkWarming"),
+    onLoading: ({loaded, total}) => say("micLoading", {mb: Math.round(total / 1e6), pct: Math.floor(100 * loaded / total)}),
   });
-  btn.addEventListener("click", async () => {
-    if (unsupported) { note.textContent = t("micUnsupported"); return; }
-    if (mic.recording) { mic.stop(); return; }
-    if (busy) return;
-    busy = true; note.textContent = t("micListening");
+  let recording = null, hearing = false;
+  talkBtn.addEventListener("click", async () => {
+    if (recording) { recording.stop(); return; }
+    if (hearing || talkBtn.disabled) return;
+    const why = speak.recordingUnsupported();
+    if (why) { say("talkUnsupported"); return; }
+    if (window.SceneVoice) SceneVoice.stop();                       // never record the partner's own voice
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    note.textContent = "";
     try {
-      const text = await mic.listen(PAIRS[pair].voice.startsWith("zh") ? "chinese" : "english");
-      if (text) {
-        const joiner = !line.value || PAIRS[pair].voice.startsWith("zh") ? "" : " ";
-        line.value = (line.value.trim() + joiner + text).slice(0, line.maxLength);
-        note.textContent = t("micHeard");
-        line.focus();
-      } else note.textContent = t("micNothing");
+      recording = await speak.startRecording({
+        onLevel: (level) => talkBtn.style.setProperty("--level", level.toFixed(2)),
+        onTick: (seconds) => label("talkStop", {s: Math.max(0, Math.ceil(speak.MAX_SECONDS - seconds))}),
+      });
     } catch (e) {
-      note.textContent = t({denied: "micDenied", nomic: "micNoMic"}[e.message] || "micFail");
-      console.info("mic:", e.message, e.detail || "");
-    } finally {
-      busy = false; btn.classList.remove("on"); label(""); sync();
+      say({denied: "talkDenied", nomic: "talkNoMic"}[e.message] || "talkUnsupported");
+      return;
     }
+    talkBtn.classList.add("on"); label("talkStop", {s: speak.MAX_SECONDS});
+    window.dispatchEvent(new CustomEvent("speak:recording"));
+    let clip;
+    try { clip = await recording.done; }
+    finally { recording = null; talkBtn.classList.remove("on"); talkBtn.style.setProperty("--level", "0"); }
+    window.dispatchEvent(new CustomEvent("speak:stopped", {detail: {seconds: clip.seconds}}));
+    if (clip.seconds < 0.3 || clip.peak < 0.01) { label("talk"); say("talkNothing"); return; }
+    hearing = true; talkBtn.disabled = true; label("talkHearing");
+    let text = "";
+    try { text = await transcriber.transcribe(clip.wav, PAIRS[pair].lang); }
+    catch (e) { note.className = "msg bad"; note.textContent = t("talkFail") + e.message; }
+    finally { hearing = false; talkBtn.disabled = false; label("talk"); }
+    if (!text) { if (!note.textContent) say("talkNothing"); return; }
+    note.textContent = "";
+    sendLine(text.slice(0, 300), true);
   });
-  btn.hidden = false; sync();
-} catch (problem) { console.info("mic off:", problem && problem.message); }
+} catch (problem) {                                           // no speaking here: typing is the way
+  console.info("speaking off:", problem && problem.message);
+  document.getElementById("speakBox").hidden = true; document.getElementById("sayForm").hidden = false;
+}
 </script>
 </body>
 </html>

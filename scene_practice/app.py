@@ -10,9 +10,12 @@ app.py - the web API.
     POST /learners/{id}/targets        {"keep": [...]}  keeps only these of the current targets (the page's "x")
     GET  /scenes                                                              the scenes: id, language, place, partner
     POST /talk                         {"learner_id", "scene_id", "conversation": [{"who", "text"}]}
-                                       -> the partner's next line, its new words (and which are targets), the
-                                          targets the learner just used (now known), whether the scene ended,
-                                          and the race report
+                                       -> the partner's next line, its new words (and which are targets), their
+                                          meanings in the learner's language (meanings.py), the targets the
+                                          learner just used (now known), whether the scene ended, and the race report
+    POST /learners/{id}/hear?language=en|zh   body: the learner's spoken line, a 16 kHz mono 16-bit WAV (at most 15 s)
+                                       -> {"text", "seconds", "asr_ms"}. Speech recognition on our GPU (hearing.py);
+                                       the audio is used for this request only: never stored, never logged.
     GET  /model-metrics                                                       vLLM's counters (Prometheus text)
     GET  /health                                                              the only route without the token
 
@@ -29,12 +32,15 @@ from pathlib import Path
 from typing import Annotated, Literal
 
 import httpx
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Path as PathParam, Query, Request
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
+from scene_practice.hearing import (AUDIO_TYPES, MAX_BYTES, BadAudio, Hearing, HearingUnavailable, VllmHearing,
+                                    check_wav)
 from scene_practice.dictionary import MAX_TARGETS, Dictionary, UnknownLearner, learn, open_dictionary
 from scene_practice.material import MAX_MATERIAL_CHARACTERS, MAX_TARGETS as SYLLABUS_WORDS, syllabus_of
+from scene_practice.meanings import meanings_for, warm as warm_meanings
 from scene_practice.model import Model, VllmModel
 from scene_practice.race import RaceSettings, Turn, prompt_for, race
 from scene_practice.rules import stage_of
@@ -115,9 +121,10 @@ def running_requests(metrics: str) -> int:
 
 def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: str,
                settings: RaceSettings = RaceSettings(), metrics_url: str | None = None,
-               busy: Busy | None = None, max_turns: int = 0) -> FastAPI:
+               busy: Busy | None = None, max_turns: int = 0, hearing: Hearing | None = None) -> FastAPI:
     """max_turns: admission control. With that many turns in progress, a new turn is answered 429 at once (Retry-After
-    1 s) instead of joining work the GPU cannot finish within the hard stop. 0 switches it off."""
+    1 s) instead of joining work the GPU cannot finish within the hard stop. 0 switches it off.
+    hearing: speech recognition for POST /learners/{id}/hear (None: that route answers 404)."""
     if not token:
         raise ValueError("an API token is required: the API spends GPU time")
     busy = busy or Busy(metrics_url, at=0, attempts=settings.attempts)
@@ -218,6 +225,40 @@ def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: st
         except ValueError as problem:
             raise HTTPException(422, str(problem)) from None
 
+    @app.post("/learners/{learner_id}/hear", dependencies=guarded)
+    async def hear(request: Request, learner_id: Annotated[str, PathParam(pattern=r"^[A-Za-z0-9_-]{1,64}$")],
+                   language: Literal["en", "zh"] = Query()) -> dict:
+        """The learner's spoken line as text. Not a partner line: the learner id is for the site's owner check and
+        counts; it is not looked up here (that would add a storage round trip to every spoken line)."""
+        received = time.monotonic()
+        if hearing is None:
+            raise HTTPException(404, "no speech recognition here")
+        if request.headers.get("content-type", "").split(";")[0].strip().lower() not in AUDIO_TYPES:
+            raise HTTPException(415, "send audio/wav")
+        if int(request.headers.get("content-length") or 0) > MAX_BYTES:
+            raise HTTPException(413, "at most 15 seconds of audio")
+        body = bytearray()
+        async for part in request.stream():         # never more than MAX_BYTES in memory, whatever the header said
+            body += part
+            if len(body) > MAX_BYTES:
+                raise HTTPException(413, "at most 15 seconds of audio")
+        try:
+            seconds = check_wav(bytes(body))
+            started = time.monotonic()
+            text = await hearing.transcribe(bytes(body), language)
+        except BadAudio as problem:
+            raise HTTPException(problem.status, str(problem)) from None
+        except HearingUnavailable:
+            raise HTTPException(503, "speech recognition is starting: try again in a moment",
+                                headers={"Retry-After": "2"}) from None
+        except RuntimeError:
+            raise HTTPException(502, "speech recognition failed") from None
+        finally:
+            body.clear()
+        done = time.monotonic()
+        return {"text": text[:MAX_LINE_CHARACTERS], "seconds": round(seconds, 2),
+                "asr_ms": int((done - started) * 1000), "api_ms": int((done - received) * 1000)}
+
     @app.post("/talk", dependencies=guarded)
     async def talk(body: TalkRequest) -> dict:
         received = time.monotonic()
@@ -265,11 +306,14 @@ async def partner_turn(model: Model, dictionary: Dictionary, scenes_dir: Path, l
     system, user = prompt_for(scene, known, conversation, stage, targets)
     turn = await race(model, scene, stage, scope, system, user, settings, frozenset(targets))
     turn.learned = sorted(learned)
+    # A label for each new word in the line (lesson words are among them): a dictionary look-up, no model.
+    turn.meanings = meanings_for(turn.new_words + turn.target_words, scene.language)
     return turn
 
 
 def app_from_env() -> FastAPI:
     """The app as deployed: model, token and storage from environment variables, never from code."""
+    warm_meanings()
     model_url = os.environ["SCENE_MODEL_URL"].rstrip("/")
     model = VllmModel(model_url, os.environ["SCENE_MODEL_TOKEN"])
     # SCENE_DICTIONARY=modal-dict:<name> shares learners across containers; otherwise a SQLite file.
@@ -287,6 +331,10 @@ def app_from_env() -> FastAPI:
     settings = RaceSettings(shared_prompt=os.environ.get("SCENE_SHARED_PROMPT") == "1", **teach)
     busy = Busy(f"{model_url}/metrics", at=int(os.environ.get("SCENE_BUSY_RUNNING", "0")),
                 attempts=int(os.environ.get("SCENE_BUSY_ATTEMPTS", "2")))
+    # SCENE_ASR_URL: a vLLM server with a speech model (deploy/modal_vllm.py starts one when SCENE_ASR=1); unset = no
+    # /hear. Same token as the chat model.
+    asr_url = os.environ.get("SCENE_ASR_URL", "")
+    hearing = VllmHearing(asr_url, os.environ["SCENE_MODEL_TOKEN"]) if asr_url else None
     return create_app(model, dictionary, scenes_dir, os.environ["SCENE_API_TOKEN"], settings=settings,
                       metrics_url=f"{model_url}/metrics", busy=busy,
-                      max_turns=int(os.environ.get("SCENE_MAX_TURNS", "0")))
+                      max_turns=int(os.environ.get("SCENE_MAX_TURNS", "0")), hearing=hearing)
