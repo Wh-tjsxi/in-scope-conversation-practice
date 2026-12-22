@@ -194,6 +194,8 @@ dialog.ask .oauth{margin-bottom:var(--s3)}
 @keyframes dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 mark.new{background:var(--new);border-bottom:2px dotted var(--accent);padding:0 2px;border-radius:3px;color:inherit}
+#log mark.new{cursor:pointer}
+mark.new.known{background:var(--ok-soft);border-bottom:2px solid var(--ok)}
 mark.new::after{content:"new";font-size:10px;font-weight:700;color:var(--new-ink);vertical-align:super;margin-left:2px}
 :lang(zh-CN) mark.new::after{content:"生词"}
 .wchips,.adds{display:flex;flex-wrap:wrap;gap:6px;margin-top:var(--s2)}
@@ -403,7 +405,7 @@ form.say[hidden],.speak[hidden]{display:none}
     <div class="stage-bar">
       <button class="btn" id="start" data-t="startScene">Start the scene</button>
       <label class="switch"><input type="checkbox" id="speak" checked> <span data-t="readAloud">read Mia's lines aloud</span></label>
-      <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word, its meaning under it · tap ＋ to save it</span>
+      <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word, its meaning under it · tap the word to save it to your words</span>
         · <mark class="new target" id="legendGoal">word</mark> <span data-t="legendGoal">= a word from your lesson</span></p>
     </div>
   </div>
@@ -479,7 +481,8 @@ const TEXT = {
     wordsHint: "Paste a word list or any text you've studied, or upload a .txt.",
     addWords: "Add these words", upload: "Upload .txt", goPractice: "Go practise →", startScene: "Start the scene",
     startAgain: "Start again", readAloud: "Read {name}'s lines aloud",
-    legend: "= a new word, its meaning under it · tap ＋ to save it",
+    legend: "= a new word, its meaning under it · tap the word to save it to your words",
+    savedTitle: "Saved to your words", savedMsg: "“{word}” saved to your words.",
     say: "Say", sayHolder: "Your line to {name}…", greet: "Press \"Start the scene\" and {name} will greet you.",
     saving: "Saving…", signinFail: "Could not sign in: ", nothing: "Nothing to add yet: paste or upload some text.",
     added: "Added {added} new (you now know {total} words and phrases).", saveFail: "Could not save: ",
@@ -522,7 +525,8 @@ const TEXT = {
     wordsHint: "粘贴单词表或学过的文字，或上传 .txt 文件。",
     addWords: "添加这些单词", upload: "上传 .txt", goPractice: "去练习 →", startScene: "开始场景",
     startAgain: "重新开始", readAloud: "朗读{name}的话",
-    legend: "= 生词，下面是意思 · 点 ＋ 加入我的单词",
+    legend: "= 生词，下面是意思 · 点这个词就加入我的单词",
+    savedTitle: "已加入我的单词", savedMsg: "“{word}”已加入我的单词。",
     say: "说", sayHolder: "你想对{name}说的话…", greet: "点击“开始场景”，{name}会和你打招呼。",
     saving: "保存中…", signinFail: "登录失败：", nothing: "还没有内容：请粘贴或上传文字。",
     added: "新增 {added} 个（你现在认识 {total} 个单词和短语）。", saveFail: "保存失败：",
@@ -897,6 +901,16 @@ function markedLine(text, newWords, targetWords = [], meanings = {}) {
   return fragment;
 }
 
+// A new word tapped in the speech bubble is saved through the same "＋" button as the newest line's (one path only).
+document.getElementById("bubble").addEventListener("click", (event) => {
+  const mark = event.target.closest("mark.new");
+  if (!mark) return;
+  const word = mark.textContent.toLowerCase();
+  const button = [...document.querySelectorAll("#log .adds button")].reverse()
+    .find((b) => b.textContent.slice(2).toLowerCase() === word);
+  if (button) button.click();
+});
+
 function addToLog(who, text, extra) {
   const item = document.createElement("div");
   item.className = "said " + who;
@@ -907,11 +921,21 @@ function addToLog(who, text, extra) {
       for (const w of extra.newWords) {
         const b = document.createElement("button"); b.textContent = "＋ " + w; b.title = t("addTitle"); b.dataset.tag = t("newTag");
         if (window.SceneWords) SceneWords.button(b, (extra.meanings || {})[w]);
+        // Tapping the word itself saves it too (founder, 2026-12-22): same request, same ✓, its meaning still opens.
+        const marks = [...item.querySelectorAll("mark.new")].filter((m) => m.textContent.toLowerCase() === w.toLowerCase());
+        let saving = false;
         b.onclick = async () => {
-          if (b.classList.contains("done")) return;
-          try { await addEntries([w]); b.textContent = "✓ " + w; b.classList.add("done"); }
-          catch (e) { $("practiceMsg").textContent = t("addFail") + e.message; }
+          if (b.classList.contains("done") || saving) return;
+          saving = true;
+          try {
+            await addEntries([w]); b.textContent = "✓ " + w; b.classList.add("done");
+            const same = (m) => m.textContent.toLowerCase() === w.toLowerCase();
+            for (const m of [...marks, ...[...document.querySelectorAll("#bubble mark.new")].filter(same)]) { m.classList.add("known"); m.title = t("savedTitle") + (m.dataset.meaning ? " · " + m.dataset.meaning : ""); }
+            $("practiceMsg").textContent = t("savedMsg", {word: w});
+          } catch (e) { $("practiceMsg").textContent = t("addFail") + e.message; }
+          finally { saving = false; }
         };
+        for (const m of marks) m.addEventListener("click", () => b.onclick());
         adds.append(b);
       }
       item.append(adds);
