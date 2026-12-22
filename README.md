@@ -90,6 +90,10 @@ curl -X POST $URL/talk -H "Authorization: Bearer $TOKEN" -H "Content-Type: appli
 | `scene_practice/rules.py` | scene rules beyond words |
 | `scene_practice/race.py` | one turn: 3 streamed attempts, checks, hard stop, fallbacks |
 | `scene_practice/model.py` | streaming client for vLLM's OpenAI-compatible API |
+| `scene_practice/material.py` | a learner's lesson text -> the words to learn (single real words only; the text never reaches the model) |
+| `scene_practice/wordlist.py` | how common a word is (wordfreq behind one function, replaceable) |
+| `web/static/lesson/` | reads a lesson file IN the browser: text, PDF (pdf.js), photo (Tesseract.js), one module each |
+| `web/static/signup/` | asks a guest to sign up once, after their first conversation ends |
 | `scene_practice/app.py` | the web API (token on every route but `/health`) |
 | `deploy/modal_vllm.py` | the deployment |
 | `bench/` | the 96-turn test, the load test, raw results |

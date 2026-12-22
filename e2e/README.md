@@ -24,6 +24,11 @@ Scenarios (all by default, in this order):
 | `8-voice-refused`, `8-voice-slow` | local | `/api/speak` 429, or no sound in 1.5 s (mocked): the browser voice says the line; the slow request still finishes (the wake-up) | 0 |
 | `C-login`  | local  | top-right Log in menu links to `/auth/google/start` and `/auth/github/start`       | 0         |
 | `B-public` | public | a guest plays until the 9th line is refused; uses up this address's guest day     | 8 (+1)    |
+| `P-paste-en`, `P-paste-zh` | local | paste a lesson (with an injection line) -> plan -> remove a word -> practise: scope, goal marks, a used lesson word is learned, sign-up prompt at goodbye | 5 each |
+| `P-pdf-en/zh`, `P-photo-en/zh` | local | a PDF / photo of a lesson (made by Chrome at run time) is read in the browser; only text is sent; plan equals the one from the exact text; read time and recall logged | 0 |
+| `D-signup` | local | canned `/talk`: prompt after the first conversation ends, real allowance text, button opens sign-in, never again (also after reload) | 0 |
+
+Nothing plays sound: every scenario stubs `speechSynthesis` and routes Web Audio through a gain of 0 (SILENCE in run.js).
 
 Other settings: `E2E_LOCAL`, `E2E_PUBLIC` (site addresses), `CHROME` (browser path).
 Output in `E2E_OUT`: `<scenario>.mp4`, screenshots of every non-passing check, `run-<time>.log`, `results-<time>.json`.

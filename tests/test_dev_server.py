@@ -169,3 +169,46 @@ def test_speak_counts_per_minute_and_on_the_voice_gpu_but_not_toward_the_days_li
     pool = next(iter(store.data.values()))
     assert "until_voice" in pool and "until" in pool                         # both GPUs counted in the one pool
     assert len(seen) == 3
+
+
+# --- study material and target words --------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("method, path, body", [
+    ("POST", "/api/learners/lin/material", {"text": "A napkin.", "scene_id": "coffee"}),
+    ("GET", "/api/learners/lin/targets", None),
+    ("POST", "/api/learners/lin/targets", {"keep": ["napkin"]}),
+    ("GET", "/api/scenes", None),
+])
+def test_the_material_routes_are_passed_on_with_the_token(method, path, body):
+    client, seen = site_with(lambda request: httpx.Response(200, json={"ok": True}))
+    assert client.request(method, path, json=body).status_code == 200
+    assert seen[0].url.path == path.removeprefix("/api") and seen[0].headers["authorization"] == f"Bearer {TOKEN}"
+
+
+@pytest.mark.parametrize("method, path", [("GET", "/api/learners/lin/material"), ("POST", "/api/scenes"),
+                                          ("GET", "/api/learners/a.b/targets"), ("POST", "/api/learners/lin/other")])
+def test_other_material_shapes_never_reach_the_api(method, path):
+    client, seen = site_with(lambda request: httpx.Response(200))
+    assert client.request(method, path).status_code == 404 and seen == []
+
+
+def test_too_much_material_is_refused_before_the_api():
+    from web.dev_server import MAX_MATERIAL_BYTES
+    client, seen = site_with(lambda request: httpx.Response(200))
+    answer = client.post("/api/learners/lin/material",
+                         content=json.dumps({"text": "x" * MAX_MATERIAL_BYTES, "scene_id": "coffee"}),
+                         headers={"Content-Type": "application/json"})
+    assert answer.status_code == 413 and "20,000" in answer.json()["detail"] and seen == []
+    twenty_thousand = json.dumps({"text": "纸" * 20_000, "scene_id": "coffee_zh"}, ensure_ascii=True)
+    assert client.post("/api/learners/lin/material", content=twenty_thousand,
+                       headers={"Content-Type": "application/json"}).status_code == 200   # the most the page sends
+
+
+def test_material_counts_like_saving_words_not_like_a_partner_line():
+    from web.limits import Limits, MemoryStore
+    limits = Limits(MemoryStore(), guest=(100, 1), signed_in=(100, 100), pool_minutes=1000)
+    client, seen = voice_site(lambda r: httpx.Response(200, json={"ok": True}), limits=limits)
+    for _ in range(3):
+        assert client.post("/api/learners/lin/material", json={"text": "napkin", "scene_id": "coffee"}).status_code == 200
+    assert client.post("/api/talk", json={}).status_code == 200              # the day's one line is still there
+    assert client.post("/api/talk", json={}).json()["limit"] == "visitor_day"

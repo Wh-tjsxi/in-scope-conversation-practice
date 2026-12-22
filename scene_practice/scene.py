@@ -14,6 +14,7 @@ from pathlib import Path
 _SCENE_ID = re.compile(r"[a-z0-9_]{1,40}")
 BACKUP_STAGES = ("after_goodbye", "after_question", "before_handover", "otherwise")
 LANGUAGES = ("en", "zh")       # the language the partner speaks; the learner is learning it
+TEACH_SLOT = "___"             # where the lesson word goes in a teach frame
 
 
 @dataclass(frozen=True)
@@ -40,6 +41,10 @@ class Scene:
     item_words: tuple[str, ...]
     backup_lines: dict[str, tuple[str, ...]]
     style_examples: tuple[str, ...]
+    # Optional: ways a partner here offers or asks about a thing, "___" standing for one lesson word ("Would you like
+    # one ___?"). Shown to the attempts that teach (race.py). Each must stay within the allowance with only the scene's
+    # own words around the lesson word (tests/test_teach.py), so it fits every learner.
+    teach_frames: tuple[str, ...] = ()
 
 
 def load_scene(folder: Path, scene_id: str) -> Scene:
@@ -68,6 +73,7 @@ def load_scene(folder: Path, scene_id: str) -> Scene:
             item_words=_texts(raw, "item_words"),
             backup_lines={stage: _texts(raw["backup_lines"], stage) for stage in BACKUP_STAGES},
             style_examples=_texts(raw, "style_examples"),
+            teach_frames=_texts(raw, "teach_frames") if "teach_frames" in raw else (),
         )
     except (KeyError, TypeError) as problem:
         raise ValueError(f"scene {scene_id}: missing or wrong field {problem}") from None
@@ -76,6 +82,9 @@ def load_scene(folder: Path, scene_id: str) -> Scene:
     for stage in BACKUP_STAGES:
         if not scene.backup_lines[stage]:
             raise ValueError(f"scene {scene_id}: backup_lines.{stage} is empty")
+    for frame in scene.teach_frames:
+        if frame.count(TEACH_SLOT) != 1:
+            raise ValueError(f"scene {scene_id}: each teach frame holds {TEACH_SLOT} once")
     return scene
 
 

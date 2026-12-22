@@ -29,5 +29,6 @@
     "Learner shares bad news: Oh no, sorry to hear that.",
     "Learner asks how you are: I'm good, thanks. And you?",
     "Learner says goodbye: Bye! Have a nice day!"
-  ]
+  ],
+  "teach_frames": ["Would you like one ___?", "Do you want one ___?"]
 }

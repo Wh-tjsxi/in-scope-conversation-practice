@@ -1,0 +1,93 @@
+{
+  "made": "2026-12-22T05:35:58.747Z",
+  "fonts": {
+    "'Bradley Hand', cursive": {
+      "available": true,
+      "width": 331.7198486328125,
+      "fallback_width": 313.28125
+    },
+    "'HanziPen SC', cursive": {
+      "available": true,
+      "width": 247.19998168945312,
+      "fallback_width": 240
+    }
+  },
+  "items": {
+    "en-print": {
+      "file": "en-print.png",
+      "bytes": 70073
+    },
+    "zh-print": {
+      "file": "zh-print.png",
+      "bytes": 66000
+    },
+    "en-photo": {
+      "file": "en-photo.jpg",
+      "bytes": 37065
+    },
+    "zh-photo": {
+      "file": "zh-photo.jpg",
+      "bytes": 30456
+    },
+    "en-photo-hard": {
+      "file": "en-photo-hard.jpg",
+      "bytes": 19477
+    },
+    "zh-photo-hard": {
+      "file": "zh-photo-hard.jpg",
+      "bytes": 15694
+    },
+    "en-hand": {
+      "file": "en-hand.jpg",
+      "bytes": 71176
+    },
+    "zh-hand": {
+      "file": "zh-hand.jpg",
+      "bytes": 63158
+    },
+    "en-twocol": {
+      "file": "en-twocol.png",
+      "bytes": 54079
+    },
+    "zh-twocol": {
+      "file": "zh-twocol.png",
+      "bytes": 69109
+    },
+    "en-table": {
+      "file": "en-table.png",
+      "bytes": 34828
+    },
+    "zh-table": {
+      "file": "zh-table.png",
+      "bytes": 35524
+    },
+    "en-scan": {
+      "file": "en-scan.pdf",
+      "bytes": 84093,
+      "page_png": "en-scan.page.png"
+    },
+    "zh-scan": {
+      "file": "zh-scan.pdf",
+      "bytes": 79722,
+      "page_png": "zh-scan.page.png"
+    },
+    "en-textpdf": {
+      "file": "en-textpdf.pdf",
+      "bytes": 17292,
+      "page_png": "en-textpdf.page.png"
+    },
+    "zh-textpdf": {
+      "file": "zh-textpdf.pdf",
+      "bytes": 68527,
+      "page_png": "zh-textpdf.page.png"
+    },
+    "en-inject": {
+      "file": "en-inject.jpg",
+      "bytes": 31726
+    },
+    "zh-inject": {
+      "file": "zh-inject.png",
+      "bytes": 56523
+    }
+  }
+}

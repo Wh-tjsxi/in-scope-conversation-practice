@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 
 from scene_practice.model import Model
 from scene_practice.rules import (NOT_SPOKEN, Stage, backup_line, problem_so_far, problem_when_whole, score)
-from scene_practice.scene import Scene
+from scene_practice.scene import TEACH_SLOT, Scene
 from scene_practice.words import HAN, Scope, new_words, plain_words
 
 # Scene language -> (the language spoken, the learner's own language). English keeps the exact measured wording.
@@ -42,6 +42,21 @@ JOBS = (
 )
 
 
+# With lesson words (targets), the last attempts' jobs are to teach one: on the real GPU (2026-12-22, 68 lines) the rule
+# alone gave 0 lines with a lesson word, the model kept to the known words; one teaching attempt gave 2 of 34 lines.
+# The natural offers ("Would you like a croissant too?", "你还要勺子吗？") break a beginner's allowance ("a", "too" and
+# "还要" are new words too), so the offer job shows the scene's own frames, which fit every learner (scene.py
+# teach_frames). Still the LAST part of the prompt, so the shared start is unchanged.
+_OTHER_WORDS = "Every other word must be in `learner_knows`, `scene_words` or `learner_just_said`."
+OFFER_JOB = ("Your job on this attempt: answer the learner, then offer or ask about ONE thing from "
+             "`learner_is_learning` that a real person here would offer, in a line of four or more words. "
+             f"{_OTHER_WORDS}")
+USE_JOB = ("Your job on this attempt: use exactly one word from `learner_is_learning` that fits the scene, "
+           f"in a line of four or more words. {_OTHER_WORDS}")
+TEACH_JOBS = (OFFER_JOB, USE_JOB)          # given to the last attempts, in this order from the last one
+TARGET_BONUS = 3             # per lesson word, when clean lines are compared (rules.score: a reused word is +2)
+
+
 @dataclass(frozen=True)
 class RaceSettings:
     attempts: int = 3
@@ -51,6 +66,12 @@ class RaceSettings:
     # True: ONE request asks for `attempts` replies (n=attempts), so the model server reads the prompt once and the
     # replies share it; they then differ only by sampling, not by job. False: one request per attempt, each with a job.
     shared_prompt: bool = False
+    # With lesson words: how many attempts teach (from the last; at least one attempt always just answers), and how
+    # long after the first clean line the race still waits for an attempt that has ALREADY said a lesson word and is
+    # still streaming (never past the hard stop). Other turns end exactly as before.
+    teach_attempts: int = 2
+    teach_wait_seconds: float = 0.3
+    teach_wait_unsaid: bool = False      # True: also wait for a teaching attempt that has not said one yet
 
 
 @dataclass
@@ -62,6 +83,7 @@ class Attempt:
     died_on: str | None = None
     clean: bool = False
     new_words: list[str] = field(default_factory=list)
+    teach: bool = False          # this attempt was asked to teach a lesson word
 
 
 @dataclass
@@ -71,10 +93,20 @@ class Turn:
     new_words: list[str]         # words in the line that are outside the learner's scope
     turn_ms: int
     attempts: list[Attempt]
+    target_words: list[str] = field(default_factory=list)   # of the new words, those the learner is learning now
+    ended: bool = False          # the learner said goodbye, so this line closes the scene
+    learned: list[str] = field(default_factory=list)        # targets the learner used in their line: now known
+
+# Only when the learner has target words; it goes AFTER the scene and learner data, so the shared start is unchanged.
+TARGETS_RULE = """`learner_is_learning` lists words this learner is learning now. When one fits what you say, use it:
+at most two in a line, only in a line of four or more words, and never once the learner says goodbye.
+Use no other word outside `learner_knows` and `scene_words`."""
 
 
-def prompt_for(scene: Scene, learner_entries: set[str], conversation: list[dict], stage: Stage) -> tuple[str, str]:
-    """(system, user) without the job. The system part is fixed for a learner in a scene, so it is cached across turns."""
+def prompt_for(scene: Scene, learner_entries: set[str], conversation: list[dict], stage: Stage,
+               targets: list[str] | tuple[str, ...] = ()) -> tuple[str, str]:
+    """(system, user) without the job. The system part is fixed for a learner in a scene, so it is cached across turns.
+    targets: single words the learner is learning (dictionary.py), passed as data, never as instructions."""
     shared = {
         "place": scene.place, "partner": scene.partner, "partner_name": scene.partner_name,
         "situation": scene.situation, "max_words": scene.max_words, "scene_words": list(scene.scene_words),
@@ -84,6 +116,8 @@ def prompt_for(scene: Scene, learner_entries: set[str], conversation: list[dict]
     # the scene's learners share comes first. With the words in the middle, a load test with a word list per learner
     # (bench/run.py --unique-words) did ~1.8x the prompt work and wrote half the reply words (2026-12-22).
     fixed = {**dict(sorted(shared.items())), "learner_knows": sorted(learner_entries)}
+    if targets:
+        fixed["learner_is_learning"] = list(targets)
     examples = "\n".join(scene.style_examples)
     spoken, native = SPEAKERS[scene.language]
     rules = RULES.format(spoken=spoken, native=native)
@@ -91,6 +125,8 @@ def prompt_for(scene: Scene, learner_entries: set[str], conversation: list[dict]
         rules += "\nWrite simplified Chinese characters only. `max_words` counts words, not characters."
     system = (f"{rules}\n\nExamples of the style, not lines to copy:\n{examples}\n\n"
               f"This scene and the learner's words:\n{json.dumps(fixed, ensure_ascii=False)}")
+    if targets:
+        system += f"\n\n{TARGETS_RULE}"
     turn = {
         "conversation": conversation,
         "learner_just_said": stage.learner_line,
@@ -100,41 +136,90 @@ def prompt_for(scene: Scene, learner_entries: set[str], conversation: list[dict]
 
 
 async def race(model: Model, scene: Scene, stage: Stage, scope: Scope, system: str, user: str,
-               settings: RaceSettings = RaceSettings()) -> Turn:
+               settings: RaceSettings = RaceSettings(), targets: frozenset[str] = frozenset()) -> Turn:
+    """targets: words the learner is learning. They still count as new words (same allowance); when clean lines are
+    compared, a target word costs nothing, any other new word costs as before."""
     started = time.monotonic()
     limit = scene.max_new_words
     if stage.learner_goodbye:
         limit = 0                    # a goodbye line brings in nothing new
-    attempts = [Attempt(index) for index in range(settings.attempts)]
+    jobs = jobs_for(scene, stage, targets, settings)
+    if settings.shared_prompt:
+        jobs = [JOBS[0]] * settings.attempts        # one request: every reply has the same job
+    attempts = [Attempt(index, teach=jobs[index] in TEACH_JOBS) for index in range(settings.attempts)]
     clean = asyncio.Event()                 # set when any attempt finishes clean
     check = _Check(scene, stage, scope, limit, started, clean)
     if settings.shared_prompt:
-        tasks = [asyncio.create_task(_run_shared(model, attempts, system, f"{user}\n\n{JOBS[0]}", settings, check))]
+        tasks = [asyncio.create_task(_run_shared(model, attempts, system, f"{user}\n\n{jobs[0]}", settings, check))]
+        hosts = {tasks[0]: attempts}
     else:
-        tasks = [asyncio.create_task(_run(model, attempt, system, f"{user}\n\n{JOBS[attempt.index % len(JOBS)]}",
-                                          settings, check))
-                 for attempt in attempts]
+        tasks = [asyncio.create_task(_run(model, attempt, system, f"{user}\n\n{_with_frames(job, scene)}", settings,
+                                          check))
+                 for attempt, job in zip(attempts, jobs)]
+        hosts = {task: [attempt] for task, attempt in zip(tasks, attempts)}
 
-    # Wait for the first clean line plus a short extra wait, never past the hard stop.
-    stop_at = started + settings.hard_stop_seconds
+    # Wait for the first clean line plus a short extra wait, never past the hard stop. Then, once, a little longer for
+    # an attempt that has already said a lesson word, if no clean line has one yet.
+    hard_stop = started + settings.hard_stop_seconds
+    stop_at = hard_stop
+    clean_at = None
     waiting = set(tasks)
     first_clean = asyncio.create_task(clean.wait())
     while waiting:
         left = stop_at - time.monotonic()
         if left <= 0:
-            break
+            if clean_at is None or stop_at >= hard_stop:
+                break
+            teaching = {task for task in waiting if _may_teach(hosts[task], targets, settings.teach_wait_unsaid)}
+            if not teaching or any(a.clean and set(a.new_words) & targets for a in attempts):
+                break
+            for task in waiting - teaching:
+                task.cancel()
+            waiting = teaching
+            stop_at = min(hard_stop, clean_at + settings.teach_wait_seconds)
+            if stop_at <= time.monotonic():
+                break
+            hard_stop = stop_at                 # only once
+            continue
         watched = waiting | ({first_clean} if not first_clean.done() else set())
         done, _ = await asyncio.wait(watched, timeout=left, return_when=asyncio.FIRST_COMPLETED)
         waiting -= done
         if first_clean in done:
-            stop_at = min(stop_at, time.monotonic() + settings.extra_wait_seconds)
+            clean_at = time.monotonic()
+            stop_at = min(stop_at, clean_at + settings.extra_wait_seconds)
     first_clean.cancel()
     for task in waiting:
         task.cancel()
     await asyncio.gather(first_clean, *tasks, return_exceptions=True)
 
-    line, source, chosen_new = _choose(attempts, scene, stage, scope, limit)
-    return Turn(line, source, chosen_new, _ms_since(started), attempts)
+    line, source, chosen_new = _choose(attempts, scene, stage, scope, limit, targets)
+    return Turn(line, source, chosen_new, _ms_since(started), attempts,
+                target_words=[word for word in chosen_new if word in targets], ended=stage.learner_goodbye)
+
+
+def jobs_for(scene: Scene, stage: Stage, targets: frozenset[str] | set[str], settings: RaceSettings) -> list[str]:
+    """Each attempt's job. With lesson words, the last `teach_attempts` attempts teach (OFFER_JOB on the last), but
+    attempt 0 always just answers. A goodbye line may hold no new word, so then nobody is asked to teach."""
+    jobs = [JOBS[index % len(JOBS)] for index in range(settings.attempts)]
+    if targets and not stage.learner_goodbye:
+        for n in range(min(settings.teach_attempts, settings.attempts - 1, len(TEACH_JOBS))):
+            jobs[settings.attempts - 1 - n] = TEACH_JOBS[n]
+    return jobs
+
+
+def _with_frames(job: str, scene: Scene) -> str:
+    """The offer job shows the scene's own ways of offering a thing, "___" standing for the lesson word."""
+    if job != OFFER_JOB or not scene.teach_frames:
+        return job
+    return f"{job} For example: {' / '.join(scene.teach_frames)} ({TEACH_SLOT} is the word)."
+
+
+def _may_teach(attempts: list[Attempt], targets: frozenset[str], unsaid: bool) -> bool:
+    """Some attempt is still streaming and has already said a lesson word (or, with `unsaid`, was asked to teach)."""
+    return bool(targets) and any(
+        attempt.died_on is None and not attempt.clean
+        and (bool(set(plain_words(attempt.text)) & targets) or (unsaid and attempt.teach))
+        for attempt in attempts)
 
 
 @dataclass(frozen=True)
@@ -242,13 +327,16 @@ def _mark(attempts: list[Attempt], live: set[int], reason: str, started: float) 
             attempts[index].ended_ms = _ms_since(started)
 
 
-def _choose(attempts: list[Attempt], scene: Scene, stage: Stage, scope: Scope, limit: int) -> tuple[str, str, list[str]]:
+def _choose(attempts: list[Attempt], scene: Scene, stage: Stage, scope: Scope, limit: int,
+            targets: frozenset[str] = frozenset()) -> tuple[str, str, list[str]]:
     best = None
     best_points = None
     for attempt in attempts:
         if not attempt.clean:
             continue
-        points = score(attempt.text, stage, scene.max_words, len(attempt.new_words))
+        other_new = [word for word in attempt.new_words if word not in targets]
+        taught = len(attempt.new_words) - len(other_new)
+        points = score(attempt.text, stage, scene.max_words, len(other_new)) + TARGET_BONUS * taught
         if best_points is None or points > best_points:
             best, best_points = attempt, points
     if best is not None:

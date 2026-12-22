@@ -26,5 +26,6 @@
     "Learner says thank you: 不客气！",
     "Learner asks how you are: 我很好，谢谢。你呢？",
     "Learner says goodbye: 再见，欢迎再来！"
-  ]
+  ],
+  "teach_frames": ["你要___吗？", "好的，你要___吗？"]
 }

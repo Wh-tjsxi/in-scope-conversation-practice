@@ -135,6 +135,31 @@ textarea{min-height:132px;resize:vertical;line-height:1.55}
 .count{font-size:12px;font-weight:700;color:var(--brew);background:var(--sand);border-radius:999px;padding:2px 10px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:var(--s3);max-height:220px;overflow:auto;padding:2px}
 .chip{font-size:14px;background:var(--ok-soft);color:var(--ok);border-radius:999px;padding:4px 12px}
+/* the plan (syllabus): words to learn, each removable */
+.chip.target{display:inline-flex;align-items:center;gap:4px;background:var(--new);color:var(--new-ink);box-shadow:inset 0 0 0 1px #f2c98a;padding:3px 4px 3px 12px}
+.chip.target button{border:0;background:transparent;color:inherit;cursor:pointer;border-radius:50%;width:22px;height:22px;line-height:1;font-size:15px}
+.chip.target button:hover{background:#ffe7a3}
+.goal-line{margin:var(--s3) 0 0;font-weight:600}
+.plan-box[hidden]{display:none}
+/* practice: target words in the partner's line, the learner's learned words, the words still to learn */
+mark.new.target{background:var(--ok-soft);border-bottom:2px solid var(--ok)}
+mark.new.target::after{content:"goal";color:var(--ok)}
+:lang(zh-CN) mark.new.target::after{content:"目标"}
+.said .learned{display:block;font-size:12px;margin-top:4px;color:#d9f2e2;font-weight:600}
+.goals{display:flex;flex-wrap:wrap;gap:6px;flex-basis:100%;align-items:center;font-size:13px;color:var(--mute)}
+.goals:empty{display:none}
+.goals span{border-radius:999px;padding:2px 10px;background:var(--new);color:var(--new-ink)}
+.goals span.done{background:var(--ok-soft);color:var(--ok)}
+.chat .goals{flex:0 0 auto;align-content:flex-start;padding:var(--s2) var(--s3) 0;border-top:1px solid var(--line);background:var(--surface)}
+.goals button.try{border:0;padding:0;background:none;font:inherit;cursor:pointer}
+.goals button.try:hover span,.goals button.try:focus-visible span{background:#ffe7a3}
+/* the sign-up prompt after a guest's first conversation */
+dialog.ask{border:1px solid var(--line);border-radius:var(--r3);padding:var(--s5);max-width:420px;width:calc(100% - 32px);
+  box-shadow:var(--shadow-2);color:var(--ink);background:var(--surface)}
+dialog.ask::backdrop{background:rgba(43,29,20,.35)}
+dialog.ask h3{font-family:var(--serif);font-size:24px;margin:0 0 var(--s2)}
+dialog.ask ul{margin:0 0 var(--s4);padding-left:20px;color:var(--mute)}
+dialog.ask .oauth{margin-bottom:var(--s3)}
 
 /* ---------- the café stage (demo and practice) ---------- */
 .stagebox{position:relative;overflow:hidden;border-radius:var(--r3);container-type:size;isolation:isolate;
@@ -232,7 +257,7 @@ form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--acce
   .steps{grid-area:steps;justify-self:stretch}
   .steps button{flex:1;justify-content:center;padding:6px 8px 6px 6px;font-size:13px}
   main.layout{grid-template-columns:minmax(0,1fr);gap:var(--s4);padding:var(--s4) var(--s4) var(--s6)}
-  main.layout[data-step=words] .demo{display:none}
+  main.layout[data-step=words] .demo,main.layout[data-step=plan] .demo{display:none}
   .demo{position:static}
   .device{height:auto;min-height:0;padding:var(--s2);border-radius:var(--r3)}
   .device .stagebox{flex:none;height:170px}
@@ -268,7 +293,8 @@ form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--acce
   <nav class="steps" aria-label="Steps">
     <button data-step="signin"><span class="n">1</span><span data-t="step1">Sign in</span></button>
     <button data-step="words"><span class="n">2</span><span data-t="step2">My words</span></button>
-    <button data-step="practice"><span class="n">3</span><span data-t="step3">Practice</span></button>
+    <button data-step="plan"><span class="n">3</span><span data-t="stepPlan">Plan</span></button>
+    <button data-step="practice"><span class="n">4</span><span data-t="step3">Practice</span></button>
   </nav>
   <div class="who" id="who"></div>
 </header>
@@ -325,11 +351,35 @@ form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--acce
     <div class="actions">
       <button class="btn" id="saveWords" data-t="addWords">Add these words</button>
       <label class="btn quiet" for="file" data-t="upload" tabindex="0">Upload .txt</label><input id="file" type="file" accept=".txt,text/plain" hidden>
-      <button class="btn dark push" id="toPractice" data-t="goPractice">Go practise →</button>
+      <button class="btn dark push" id="toPlan" data-t="next">Next →</button>
     </div>
     <p class="msg" id="wordsMsg"></p>
     <div class="words-head"><h3 data-t="yourWords">Your words</h3><span class="count" id="knownCount">0</span></div>
     <div class="chips" id="known"></div>
+  </div>
+</section>
+
+<!-- The plan: a lesson in (pasted, .txt, PDF or photo, read IN the browser), a goal picked from the scenes, and the
+     words to learn from it. Only the lesson's TEXT goes to the server, and only single checked words come back. -->
+<section id="plan" hidden>
+  <div class="card">
+    <h2 id="planTitle" data-t="planTitle">Your lesson</h2>
+    <p class="lede" data-t="planHint">Add what you're studying. We pick the words to practise.</p>
+    <div class="pickers"><label class="field"><span data-t="goalLabel">Goal</span><select id="goal"></select></label></div>
+    <textarea id="lesson" aria-labelledby="planTitle" maxlength="20000"></textarea>
+    <div class="actions">
+      <button class="btn" id="scan" data-t="scan">Make my plan</button>
+      <label class="btn quiet" for="lessonFile" data-t="uploadLesson" tabindex="0">Upload .txt, PDF or photo</label><input id="lessonFile" type="file" accept=".txt,text/plain,.pdf,application/pdf,image/*" hidden>
+    </div>
+    <p class="msg" id="planMsg"></p>
+    <div class="plan-box" id="planBox" hidden>
+      <div class="words-head"><h3 data-t="youllPractise">You'll practise</h3></div>
+      <p class="goal-line" id="goalLine"></p>
+      <div class="words-head"><h3 data-t="toLearn">Words to learn</h3><span class="count" id="targetCount">0</span></div>
+      <div class="chips" id="targets"></div>
+      <div class="words-head"><h3 data-t="youKnow">Words you know</h3><span class="count" id="planKnown">0</span></div>
+    </div>
+    <div class="actions"><button class="btn dark push" id="toPractice" data-t="startPlan">Start →</button></div>
   </div>
 </section>
 </div>
@@ -345,11 +395,13 @@ form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--acce
     <div class="stage-bar">
       <button class="btn" id="start" data-t="startScene">Start the scene</button>
       <label class="switch"><input type="checkbox" id="speak" checked> <span data-t="readAloud">read Mia's lines aloud</span></label>
-      <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word · tap ＋ to save it</span></p>
+      <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word · tap ＋ to save it</span>
+        · <mark class="new target" id="legendGoal">word</mark> <span data-t="legendGoal">= a word from your lesson</span></p>
     </div>
   </div>
   <div class="chat">
     <div class="log" id="log" aria-live="polite" data-empty=""></div>
+    <div class="goals" id="goals" aria-live="polite"></div>
     <form class="say" id="sayForm">
       <input id="line" type="text" maxlength="300" autocomplete="off" placeholder="Type what you say to Mia…" disabled>
       <button class="btn quiet mic" id="mic" type="button" hidden disabled><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" fill="currentColor"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="micLabel"></span></button>
@@ -359,6 +411,14 @@ form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--acce
   </div>
 </section>
 </main>
+
+<!-- Asked once per browser, after a guest's first conversation ends (goodbye, or out of lines). -->
+<dialog class="ask" id="signup" aria-labelledby="signupTitle">
+  <h3 id="signupTitle" data-t="signupTitle">Keep your words</h3>
+  <ul id="signupWhy"></ul>
+  <div class="oauth" id="signupProviders"></div>
+  <div class="actions"><button class="btn" id="signupGo" data-t="logIn">Log in</button><button class="btn quiet" id="signupLater" data-t="notNow">Not now</button></div>
+</dialog>
 
 <script src="/voice/voice.js"></script>
 <script>
@@ -374,10 +434,14 @@ let authInfo = {providers: [], allowance: null};
 
 // A language pair: the learner's own language -> the one they practise. The page speaks the first; the partner the second.
 const PAIRS = {
-  "zh-en": {ui: "zh", scene: "coffee", partner: "Mia", voice: "en-US",
-            example: "hello\nthank you\nhow much is it\nNice to meet you. My name is Lin."},
-  "en-zh": {ui: "en", scene: "coffee_zh", partner: "小美", voice: "zh-CN", example: "你好\n谢谢\n多少钱\n我要一杯拿铁"},
+  "zh-en": {ui: "zh", scene: "coffee", lang: "en", partner: "Mia", voice: "en-US", ocr: "eng", goalWord: "napkin",
+            example: "hello\nthank you\nhow much is it\nNice to meet you. My name is Lin.",
+            lesson: "Lesson 4: At the café. Can I have a napkin and a receipt, please?"},
+  "en-zh": {ui: "en", scene: "coffee_zh", lang: "zh", partner: "小美", voice: "zh-CN", ocr: "chi_sim", goalWord: "纸巾",
+            example: "你好\n谢谢\n多少钱\n我要一杯拿铁", lesson: "第四课：在咖啡店。请给我一张纸巾和收据。"},
 };
+// The practice goal: one of the scenes in the language being learned (picked on the Plan step).
+const sceneId = () => localStorage.getItem("goal-" + pair) || PAIRS[pair].scene;
 // The home region: from the time zone the first time, then the learner's choice. Each region keeps its own words.
 function regionFromTimeZone() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
@@ -420,7 +484,21 @@ const TEXT = {
     micDenied: "The microphone is blocked. Allow it in your browser's site settings, or keep typing.",
     micNoMic: "No microphone found. You can keep typing.",
     micFail: "Speech recognition could not start on this device. You can keep typing.",
-    micUnsupported: "This browser can't do speech recognition here. You can keep typing."},
+    micUnsupported: "This browser can't do speech recognition here. You can keep typing.",
+    stepPlan: "Plan", next: "Next →", planTitle: "Your lesson", planHint: "Add what you're studying. We pick the words to practise.",
+    goalLabel: "Goal", scan: "Make my plan", uploadLesson: "Upload .txt, PDF or photo", youllPractise: "You'll practise",
+    toLearn: "Words to learn", youKnow: "Words you know", startPlan: "Start →", legendGoal: "= a word from your lesson",
+    scanned: "Read {found} words: {real} real, {dropped} skipped (typos, other languages…).",
+    planEmpty: "Nothing new to practise in it: you know these words already, or they aren't real words.",
+    planNothing: "Paste or upload a lesson first.", planFail: "Could not make the plan: ", removeTitle: "Remove",
+    reading: "Reading {name}…", ocrLoading: "Getting photo reading ready (one-time download)… {pct}%",
+    ocrReading: "Reading the photo… {pct}%", tooBig: "That file is over 10 MB.", badFile: "Use a .txt, PDF or photo.",
+    readFail: "Could not read that file: ", noText: "No text found in that file.",
+    cut: " Only the first 20,000 characters are used.", stillToLearn: "Try saying:", tryTitle: "Tap to add it to your line", learned: "✓ learned: {words}",
+    signupTitle: "Keep your words", notNow: "Not now",
+    signupGuest: "Guests: {n} lines a day; anyone using the same practice name shares its words.",
+    signupMember: "Signed in: {m} lines a day, and your words are saved to your account.",
+    signupPlain: "Sign in and your words are saved to your account."},
   zh: {step1: "登录", step2: "我的单词", step3: "练习", welcome: "用英语点一杯咖啡",
     serverBusy: "现在练习的人很多，请稍等…",
     signinHint: "对话伙伴只用你认识的词和你说话。",
@@ -450,7 +528,21 @@ const TEXT = {
     micDenied: "麦克风被禁止了。请在浏览器的网站设置里允许，或者继续打字。",
     micNoMic: "没有找到麦克风。你可以继续打字。",
     micFail: "这台设备无法启动语音识别。你可以继续打字。",
-    micUnsupported: "这个浏览器在这里不支持语音识别。你可以继续打字。"},
+    micUnsupported: "这个浏览器在这里不支持语音识别。你可以继续打字。",
+    stepPlan: "计划", next: "下一步 →", planTitle: "你的课文", planHint: "加入你正在学的内容，我们挑出要练的词。",
+    goalLabel: "目标", scan: "生成计划", uploadLesson: "上传 .txt、PDF 或照片", youllPractise: "你要练习",
+    toLearn: "要学的词", youKnow: "你认识的词", startPlan: "开始 →", legendGoal: "= 课文里的词",
+    scanned: "读到 {found} 个词：{real} 个是真词，跳过 {dropped} 个（错字、其他语言等）。",
+    planEmpty: "里面没有新词可练：这些词你都认识了，或者不是真词。",
+    planNothing: "请先粘贴或上传课文。", planFail: "无法生成计划：", removeTitle: "移除",
+    reading: "正在读取 {name}…", ocrLoading: "正在准备照片识别（只需下载一次）… {pct}%",
+    ocrReading: "正在识别照片… {pct}%", tooBig: "文件超过 10 MB。", badFile: "请用 .txt、PDF 或照片。",
+    readFail: "无法读取文件：", noText: "文件里没有找到文字。",
+    cut: "只使用前 20,000 个字符。", stillToLearn: "试着说：", tryTitle: "点一下，加到你的句子里", learned: "✓ 学会了：{words}",
+    signupTitle: "保存你的单词", notNow: "以后再说",
+    signupGuest: "访客：每天 {n} 句；同名的人共用单词表。",
+    signupMember: "登录后：每天 {m} 句，单词保存在你的账户里。",
+    signupPlain: "登录后，你的单词会保存在你的账户里。"},
 };
 function t(key, values = {}) {
   let text = TEXT[PAIRS[pair].ui][key];
@@ -465,6 +557,7 @@ function applyTexts() {
   $("pair").value = pair; $("region").value = region;
   $("pair").sync?.();
   $("line").placeholder = t("sayHolder"); $("material").placeholder = PAIRS[pair].example;
+  $("lesson").placeholder = PAIRS[pair].lesson; $("legendGoal").textContent = PAIRS[pair].goalWord;
   $("name").title = t("nameRule"); $("demoTyping").dataset.holder = t("sayHolder"); $("log").dataset.empty = t("emptyLog");
   $("legendWord").textContent = DEMO[pair][0].words.find(([, known]) => !known)[0];   // a real new word from the scene
   if (!conversation.length) { $("bubble").classList.add("waiting"); $("bubble").textContent = t("greet"); }
@@ -528,6 +621,7 @@ function fancySelect(select) {
   select.sync();
 }
 fancySelect($("pair"));          // the region picker is hidden (automatic), so it needs no styled list
+fancySelect($("goal"));
 
 $("pair").onchange = () => {
   pair = $("pair").value; localStorage.setItem("pair", pair);
@@ -554,7 +648,11 @@ async function api(method, path, body, onRetry) {
     await new Promise((done) => setTimeout(done, pause * 1000));
   }
   const data = await answer.json().catch(() => ({}));
-  if (!answer.ok) throw new Error(typeof data.detail === "string" ? data.detail : `the server answered ${answer.status}`);
+  if (!answer.ok) {
+    const problem = new Error(typeof data.detail === "string" ? data.detail : `the server answered ${answer.status}`);
+    problem.limit = data.limit;          // the site's reason for a 429 ("visitor_day", "pool_day", "minute")
+    throw problem;
+  }
   return data;
 }
 
@@ -564,7 +662,7 @@ function plainWords(text) {
 
 let practiceBusy = false;
 function show(step) {
-  for (const id of ["signin", "words", "practice"]) $(id).hidden = id !== step;
+  for (const id of ["signin", "words", "plan", "practice"]) $(id).hidden = id !== step;
   for (const b of document.querySelectorAll(".steps button")) {
     b.setAttribute("aria-current", String(b.dataset.step === step));
     b.disabled = b.dataset.step !== "signin" && !learner;
@@ -578,6 +676,8 @@ function show(step) {
   }
   wakeDemo();
   if (step === "words") loadKnown();
+  if (step === "plan") loadPlan();
+  if (step === "practice") loadGoals();
 }
 
 function renderWho() {
@@ -679,12 +779,97 @@ async function loadKnown() {
   } catch (e) { $("wordsMsg").textContent = t("loadFail") + e.message; $("wordsMsg").className = "msg bad"; }
 }
 
+$("toPlan").onclick = () => show("plan");
 $("toPractice").onclick = () => show("practice");
 for (const b of document.querySelectorAll(".steps button")) b.onclick = () => show(b.dataset.step);
 
-// A partner line with its new words marked, as text nodes only (no HTML from the model ever reaches the page).
-function markedLine(text, newWords) {
+// ---------- The plan: a lesson -> the words to learn (the server picks them: scene_practice/material.py) ----------
+// Files are read HERE, in the browser, by /lesson/lesson.js (one replaceable reader per kind: text, PDF, photo; see
+// NOTICE). Only the text goes on.
+const MAX_LESSON = 20000;
+let scenes = null, planKnown = 0;
+const learnerPath = (what) => `/learners/${encodeURIComponent(learner)}/${what}`;
+function planMsg(text, bad) { $("planMsg").textContent = text; $("planMsg").className = bad ? "msg bad" : "msg"; }
+
+async function loadPlan() {
+  try {
+    await ensureLearner();
+    if (!scenes) scenes = (await api("GET", "/scenes")).scenes;
+    const mine = scenes.filter((s) => s.language === PAIRS[pair].lang);
+    $("goal").replaceChildren(...mine.map((s) => new Option(`${s.place} · ${s.partner_name}`, s.id)));
+    $("goal").value = mine.some((s) => s.id === sceneId()) ? sceneId() : (mine[0]?.id || PAIRS[pair].scene);
+    localStorage.setItem("goal-" + pair, $("goal").value); $("goal").sync();
+    const [{targets}, {entries}] = await Promise.all([api("GET", learnerPath("targets")), api("GET", learnerPath("entries"))]);
+    showPlan(targets, entries.length);
+  } catch (e) { planMsg(t("loadFail") + e.message, true); }
+}
+$("goal").onchange = () => { localStorage.setItem("goal-" + pair, $("goal").value); showPlan(null); };
+
+function showPlan(targets, known) {
+  if (known !== undefined) planKnown = known;
+  $("planBox").hidden = false;
+  const scene = (scenes || []).find((s) => s.id === sceneId());
+  $("goalLine").textContent = scene ? `${scene.place} · ${scene.partner_name}` : "";
+  $("planKnown").textContent = String(planKnown);
+  if (!targets) return;
+  $("targetCount").textContent = String(targets.length);
+  $("targets").replaceChildren(...targets.map((word) => {
+    const chip = el("span", "chip target", word), x = el("button", "", "×");
+    x.type = "button"; x.title = t("removeTitle"); x.setAttribute("aria-label", `${t("removeTitle")} ${word}`);
+    x.onclick = async () => {
+      try { showPlan((await api("POST", learnerPath("targets"), {keep: targets.filter((w) => w !== word)})).targets); }
+      catch (e) { planMsg(t("planFail") + e.message, true); }
+    };
+    chip.append(x);
+    return chip;
+  }));
+}
+
+async function makePlan(text) {
+  text = text.trim();
+  if (!text) { planMsg(t("planNothing"), true); return; }
+  planMsg(t("saving"));
+  try {
+    await ensureLearner();
+    const plan = await api("POST", learnerPath("material"), {text: text.slice(0, MAX_LESSON), scene_id: sceneId()});
+    showPlan(plan.targets, plan.known_total);
+    planMsg((plan.targets.length ? t("scanned", {found: plan.found, real: plan.real, dropped: plan.dropped})
+             : t("planEmpty")) + (text.length > MAX_LESSON ? t("cut") : ""));
+  } catch (e) { planMsg(t("planFail") + e.message, true); }
+}
+$("scan").onclick = () => makePlan($("lesson").value);
+
+$("lessonFile").onchange = async () => {
+  const file = $("lessonFile").files[0];
+  $("lessonFile").value = "";
+  if (!file) return;
+  planMsg(t("reading", {name: file.name}));
+  $("scan").disabled = true;
+  try {
+    const {extractText, kindOf} = await import("/lesson/lesson.js");
+    const photo = kindOf(file) === "photo";
+    const text = await extractText(file, {ocrLanguage: PAIRS[pair].ocr, onStatus: ({stage, pct}) =>
+      planMsg(stage === "loading" ? t("ocrLoading", {pct}) : photo ? t("ocrReading", {pct}) : t("reading", {name: file.name}))});
+    if (!text.trim()) { planMsg(t("noText"), true); return; }
+    $("lesson").value = text.slice(0, MAX_LESSON);         // shown, so the learner sees what was read
+    await makePlan(text);
+  } catch (e) {
+    const known = {too_big: "tooBig", unsupported: "badFile"}[e.message];
+    planMsg(known ? t(known) : t("readFail") + (e.message || e), true);
+    if (!known) console.info("read:", e);
+  }
+  finally { $("scan").disabled = false; }
+};
+$("lessonFile").labels[0].onkeydown = (event) => {
+  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); $("lessonFile").click(); }
+};
+
+// A partner line with its new words marked, as text nodes only (no HTML from the model ever reaches the page). A new
+// word from the learner's lesson (targetWords) is marked as a goal.
+function markedLine(text, newWords, targetWords = []) {
   const fragment = document.createDocumentFragment();
+  const key = (w) => w.toLowerCase().replace(/\u2019/g, "'").replace(/\s+/g, "");
+  const goals = new Set(targetWords.map(key));
   // English words match whole words only; a Chinese word matches where its characters appear.
   const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['\u2019]");
   const parts = [...new Set(newWords)].sort((a, b) => b.length - a.length)
@@ -692,7 +877,8 @@ function markedLine(text, newWords) {
   let last = 0;
   for (const m of parts.length ? text.matchAll(new RegExp(parts.join("|"), "gi")) : []) {
     fragment.append(text.slice(last, m.index));
-    const mark = document.createElement("mark"); mark.className = "new"; mark.textContent = m[0];
+    const mark = document.createElement("mark"); mark.className = goals.has(key(m[0])) ? "new target" : "new";
+    mark.textContent = m[0];
     fragment.append(mark); last = m.index + m[0].length;
   }
   fragment.append(text.slice(last));
@@ -702,7 +888,7 @@ function markedLine(text, newWords) {
 function addToLog(who, text, extra) {
   const item = document.createElement("div");
   item.className = "said " + who;
-  if (who === "partner") item.append(markedLine(text, extra.newWords)); else item.textContent = text;
+  if (who === "partner") item.append(markedLine(text, extra.newWords, extra.targetWords)); else item.textContent = text;
   if (who === "partner") {
     if (extra.newWords.length) {
       const adds = document.createElement("div"); adds.className = "adds";
@@ -734,9 +920,9 @@ function face(how, ...args) {
 // Read aloud: the partner's open-model voice (/api/speak, played by /voice/voice.js); if it is refused, fails, or sends
 // no sound within 1.5 s (its GPU wakes slowly; that request keeps waking it), the browser's own voice says the line.
 let lineNo = 0;
-async function miaSays(text, newWords) {
+async function miaSays(text, newWords, targetWords) {
   const bubble = $("bubble");
-  bubble.classList.remove("waiting"); bubble.replaceChildren(markedLine(text, newWords));
+  bubble.classList.remove("waiting"); bubble.replaceChildren(markedLine(text, newWords, targetWords));
   $("mia").classList.add("talking");
   const quiet = () => $("mia").classList.remove("talking");
   const n = ++lineNo;
@@ -771,23 +957,70 @@ async function partnerTurn() {
   await ensureLearner();
   busy(true, "…");
   const started = performance.now();
-  const turn = await api("POST", "/talk", {learner_id: learner, scene_id: PAIRS[pair].scene, conversation},
+  const turn = await api("POST", "/talk", {learner_id: learner, scene_id: sceneId(), conversation},
                          () => busy(true, t("serverBusy")));
   const ms = Math.round(performance.now() - started);
   conversation.push({who: "partner", text: turn.line});
-  addToLog("partner", turn.line, {newWords: turn.new_words, ms, source: turn.source});
-  miaSays(turn.line, turn.new_words);
+  if (turn.learned?.length) learnedWords(turn.learned);
+  const targetWords = turn.target_words || [];
+  addToLog("partner", turn.line, {newWords: turn.new_words, targetWords, ms, source: turn.source});
+  miaSays(turn.line, turn.new_words, targetWords);
+  if (turn.ended) askToSignUp();
+}
+
+// The words still to learn, under the stage; a word the learner used in their own line is learned (moved server side).
+let goalsLeft = [], goalsLearned = [];
+async function loadGoals() {
+  if (!learner) return;
+  try { goalsLeft = (await api("GET", learnerPath("targets"))).targets; goalsLearned = []; renderGoals(); }
+  catch (e) { /* the scene works without them */ }
+}
+// Shown by the input as "try saying" chips (/lesson/try-words.js: a tap puts the word in the line); without that module,
+// as a plain list.
+function renderGoals() {
+  const box = $("goals");
+  import("/lesson/try-words.js")
+    .then(({render}) => render(box, {label: t("stillToLearn"), left: goalsLeft, learned: goalsLearned,
+                                     input: $("line"), title: t("tryTitle")}))
+    .catch(() => {
+      if (!goalsLeft.length && !goalsLearned.length) { box.replaceChildren(); return; }
+      box.replaceChildren(t("stillToLearn"), ...goalsLeft.map((w) => el("span", "", w)),
+                          ...goalsLearned.map((w) => el("span", "done", "✓ " + w)));
+    });
+}
+function learnedWords(words) {
+  goalsLeft = goalsLeft.filter((w) => !words.includes(w)); goalsLearned.push(...words); renderGoals();
+  const mine = $("log").querySelectorAll(".said.learner");
+  if (mine.length) mine[mine.length - 1].append(el("span", "learned", t("learned", {words: words.join(", ")})));
+}
+
+// Once per browser: after a guest's first conversation ends (the partner's goodbye, or out of lines), what signing in
+// gives, from the site's real allowance (/auth/me); with no sign-in providers on, the button opens the sign-in step.
+// The prompt itself is /signup/signup.js (once per browser, the dialog); here only when and what it says.
+async function askToSignUp() {
+  if (account) return;
+  const allow = authInfo.allowance, on = (authInfo.providers || []).filter((p) => $(p));
+  const reasons = allow ? [t("signupGuest", {n: allow.guest}), t("signupMember", {m: allow.signed_in})] : [t("signupPlain")];
+  const links = on.map((p) => {
+    const link = $(p).cloneNode(true); link.removeAttribute("id"); link.hidden = false; link.querySelector("small")?.remove();
+    return link;
+  });
+  try { (await import("/signup/signup.js")).askOnce({dialog: $("signup"), reasons, links, onSignIn: () => show("signin")}); }
+  catch (e) { console.info("sign-up prompt off:", e); }          // never in the way of practising
 }
 
 async function safely(work) {
   $("practiceMsg").textContent = ""; $("practiceMsg").className = "msg";
   try { await work(); }
-  catch (e) { $("practiceMsg").textContent = t("wrong") + e.message; $("practiceMsg").className = "msg bad"; }
+  catch (e) {
+    $("practiceMsg").textContent = t("wrong") + e.message; $("practiceMsg").className = "msg bad";
+    if (e.limit === "visitor_day") askToSignUp();
+  }
   finally {
     busy(false);
     const full = conversation.length >= MAX_TURNS - 1;
     $("line").disabled = full || !conversation.length; $("send").disabled = $("line").disabled;
-    if (full) $("practiceMsg").textContent = t("sceneEnd");
+    if (full) { $("practiceMsg").textContent = t("sceneEnd"); askToSignUp(); }
     if (!$("line").disabled) $("line").focus();
   }
 }

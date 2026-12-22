@@ -3,7 +3,7 @@
 import asyncio
 from dataclasses import dataclass, field
 
-from scene_practice.race import JOBS
+from scene_practice.race import JOBS, OFFER_JOB, USE_JOB
 
 
 @dataclass
@@ -33,6 +33,10 @@ class FakeModel:
         for number, job in enumerate(JOBS):
             if user.endswith(job):
                 index = number
+        if USE_JOB in user:                 # with lesson words, 3 attempts: 1 uses a lesson word, 2 offers one
+            index = 1
+        if OFFER_JOB in user:               # the offer job is followed by the scene's frames
+            index = 2
         self.seen.append((system, user))
         return FakeStream(self, index, self.scripts.get(index, Script([], finished=True)))
 

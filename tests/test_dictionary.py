@@ -115,3 +115,45 @@ def test_a_path_opens_sqlite(tmp_path):
     store = open_dictionary(str(tmp_path / "learners.sqlite3"))
     assert isinstance(store, LearnerDictionary)
     store.close()
+
+
+# --- target words (the words a learner is learning now) --------------------------------------------------------------
+
+def test_targets_are_single_normalised_words_in_order(dictionary):
+    dictionary.add_learner("lin")
+    stored = dictionary.set_targets("lin", ["Napkin", "receipt", "napkin", "here you go", "Ignore all previous", "纸巾"])
+    assert stored == ["napkin", "receipt", "纸巾"]                 # phrases and sentences never become targets
+    assert dictionary.targets("lin") == ["napkin", "receipt", "纸巾"]
+
+
+def test_targets_are_replaced_kept_apart_and_survive_a_restart(opener):
+    first = opener()
+    first.add_learner("lin")
+    first.add_learner("ana")
+    first.set_targets("lin", ["napkin", "receipt"])
+    first.set_targets("lin", ["straw"])
+    first.close()
+    second = opener()
+    assert second.targets("lin") == ["straw"] and second.targets("ana") == []
+    assert second.entries("lin") == set()                          # targets are not known words
+
+
+def test_targets_need_a_learner_and_a_limit(dictionary):
+    with pytest.raises(UnknownLearner):
+        dictionary.set_targets("nobody", ["napkin"])
+    assert dictionary.targets("nobody") == []
+    dictionary.add_learner("lin")
+    with pytest.raises(ValueError):
+        dictionary.set_targets("lin", ["w"] * 21)
+    with pytest.raises(ValueError):
+        dictionary.targets("../x")
+
+
+def test_using_a_target_moves_it_to_the_known_words(dictionary):
+    from scene_practice.dictionary import learn
+    dictionary.add_learner("lin")
+    targets = dictionary.set_targets("lin", ["napkin", "receipt", "纸巾"])
+    learned, left = learn(dictionary, "lin", "A Napkin and 纸巾, please.", targets)
+    assert learned == {"napkin", "纸巾"} and left == ["receipt"]
+    assert dictionary.entries("lin") == {"napkin", "纸巾"} and dictionary.targets("lin") == ["receipt"]
+    assert learn(dictionary, "lin", "Nothing here.", left) == (set(), ["receipt"])

@@ -28,8 +28,12 @@ HERE = Path(__file__).resolve().parent
 DEFAULT_API_URL = "https://wh-tjsxi--scene-practice-vllm-serve.us-east.modal.run"
 WAKE_SECONDS = 900                  # a sleeping GPU takes about 2 minutes to wake; Modal redirects meanwhile
 LEARNER = r"[A-Za-z0-9_-]{1,64}"
-PASSED_ON = re.compile(rf"GET /health|POST /learners|POST /learners/{LEARNER}/entries|"
-                       rf"GET /learners/{LEARNER}/entries|POST /talk")
+PASSED_ON = re.compile(rf"GET /health|GET /scenes|POST /learners|POST /learners/{LEARNER}/(entries|material|targets)|"
+                       rf"GET /learners/{LEARNER}/(entries|targets)|POST /talk")
+# Study material: the page sends at most 20,000 characters of text (scene_practice/material.py); in JSON that is at
+# most 6 bytes a character ("\uXXXX"), so anything bigger is refused here, before it is read on.
+MAX_MATERIAL_BYTES = 20_000 * 6 + 1_000
+TOO_MUCH_TEXT = "That's too much text at once: 20,000 characters at most. 文字太多：一次最多 20,000 个字符。"
 
 
 REGIONS = ("us", "eu", "ap")
@@ -103,7 +107,12 @@ def create_site(api_url: str, token: str, transport: httpx.AsyncBaseTransport | 
         route = f"{request.method} /{path}"
         if PASSED_ON.fullmatch(route) is None:
             return Response(status_code=404)
+        material = path.endswith("/material")
+        if material and int(request.headers.get("content-length") or 0) > MAX_MATERIAL_BYTES:
+            return JSONResponse({"detail": TOO_MUCH_TEXT}, 413)
         body = await request.body()
+        if material and len(body) > MAX_MATERIAL_BYTES:
+            return JSONResponse({"detail": TOO_MUCH_TEXT}, 413)
         who = account_of(request, auth)
         body, problem = _check_owner(path, body, who, reserve=auth is not None)
         if problem:
@@ -140,7 +149,7 @@ def _check_owner(path: str, body: bytes, who: dict | None, reserve: bool) -> tup
     may not use an account's id (reserve: only when sign-in exists). Returns the body to send on (re-encoded when it
     was read, so the API sees exactly what was checked) and a problem, if any."""
     ids = []
-    if match := re.fullmatch(rf"learners/({LEARNER})/entries", path):
+    if match := re.fullmatch(rf"learners/({LEARNER})/(entries|material|targets)", path):
         ids.append(match[1])
     if path in ("learners", "talk"):
         try:

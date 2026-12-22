@@ -89,6 +89,9 @@ image = (
         "VLLM_CACHE_ROOT": f"{CACHE_DIR}/vllm",      # torch.compile output survives sleeps (vllm/envs.py)
         "VLLM_USE_FLASHINFER_SAMPLER": "0",          # no 110 s JIT build of FlashInfer's sampler at each wake
     })
+    # Real-word check for study material (scene_practice/material.py). Its own last layer, so the vLLM and model
+    # layers above stay as built.
+    .uv_pip_install("wordfreq==3.1.1")
     .add_local_python_source("scene_practice")
     .add_local_dir(ROOT / "scenes", "/app/scenes")
     .add_local_file(ROOT / "deploy" / "load_sampler.py", "/app/load_sampler.py")

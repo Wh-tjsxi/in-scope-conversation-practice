@@ -1,0 +1,1164 @@
+{
+ "load_s": 353.82158533899997,
+ "first_request_s": 3.964593226999966,
+ "single": [
+  {
+   "id": "en01",
+   "first_audio_s": 0.05711738999997351,
+   "total_s": 0.83970140699995,
+   "audio_s": 2.32,
+   "sr": 24000
+  },
+  {
+   "id": "en02",
+   "first_audio_s": 0.05750050900002179,
+   "total_s": 1.375957638999978,
+   "audio_s": 4.0,
+   "sr": 24000
+  },
+  {
+   "id": "en03",
+   "first_audio_s": 0.057125588000019434,
+   "total_s": 0.3647424989999877,
+   "audio_s": 0.88,
+   "sr": 24000
+  },
+  {
+   "id": "en04",
+   "first_audio_s": 0.05707363499999474,
+   "total_s": 0.41826915699999745,
+   "audio_s": 1.04,
+   "sr": 24000
+  },
+  {
+   "id": "en05",
+   "first_audio_s": 0.06092081200000621,
+   "total_s": 0.5450881579999987,
+   "audio_s": 1.44,
+   "sr": 24000
+  },
+  {
+   "id": "en06",
+   "first_audio_s": 0.0575927170000341,
+   "total_s": 0.7241650750000304,
+   "audio_s": 2.0,
+   "sr": 24000
+  },
+  {
+   "id": "en07",
+   "first_audio_s": 0.05747533400000293,
+   "total_s": 0.9396414760000198,
+   "audio_s": 2.64,
+   "sr": 24000
+  },
+  {
+   "id": "en08",
+   "first_audio_s": 0.05844092299997783,
+   "total_s": 1.1957635769999797,
+   "audio_s": 3.44,
+   "sr": 24000
+  },
+  {
+   "id": "en09",
+   "first_audio_s": 0.057196549999957824,
+   "total_s": 0.9434023999999681,
+   "audio_s": 2.64,
+   "sr": 24000
+  },
+  {
+   "id": "en10",
+   "first_audio_s": 0.05759410799998932,
+   "total_s": 1.1709964510000077,
+   "audio_s": 3.36,
+   "sr": 24000
+  },
+  {
+   "id": "en11",
+   "first_audio_s": 0.05787785600000461,
+   "total_s": 1.2238327649999974,
+   "audio_s": 3.52,
+   "sr": 24000
+  },
+  {
+   "id": "en12",
+   "first_audio_s": 0.05937176799994859,
+   "total_s": 1.0699250999999776,
+   "audio_s": 3.04,
+   "sr": 24000
+  },
+  {
+   "id": "en13",
+   "first_audio_s": 0.056953832000033344,
+   "total_s": 0.6194389260000435,
+   "audio_s": 1.68,
+   "sr": 24000
+  },
+  {
+   "id": "en14",
+   "first_audio_s": 0.05749443700000256,
+   "total_s": 0.8633870800000523,
+   "audio_s": 2.4,
+   "sr": 24000
+  },
+  {
+   "id": "en15",
+   "first_audio_s": 0.057857665000028646,
+   "total_s": 0.7898104020000005,
+   "audio_s": 2.16,
+   "sr": 24000
+  },
+  {
+   "id": "en16",
+   "first_audio_s": 0.05690135599996893,
+   "total_s": 0.9426921259999972,
+   "audio_s": 2.64,
+   "sr": 24000
+  },
+  {
+   "id": "en17",
+   "first_audio_s": 0.05757746400001906,
+   "total_s": 0.7247130889999767,
+   "audio_s": 2.0,
+   "sr": 24000
+  },
+  {
+   "id": "en18",
+   "first_audio_s": 0.059504736999997476,
+   "total_s": 1.2563114220000102,
+   "audio_s": 3.6,
+   "sr": 24000
+  },
+  {
+   "id": "en19",
+   "first_audio_s": 0.05904316299995571,
+   "total_s": 1.4009976689999917,
+   "audio_s": 4.08,
+   "sr": 24000
+  },
+  {
+   "id": "en20",
+   "first_audio_s": 0.056554468000001634,
+   "total_s": 0.3404114279999817,
+   "audio_s": 0.8,
+   "sr": 24000
+  },
+  {
+   "id": "en21",
+   "first_audio_s": 0.056837401999985104,
+   "total_s": 0.8675554179999949,
+   "audio_s": 2.4,
+   "sr": 24000
+  },
+  {
+   "id": "en22",
+   "first_audio_s": 0.05946522700003243,
+   "total_s": 0.3418484730000273,
+   "audio_s": 0.8,
+   "sr": 24000
+  },
+  {
+   "id": "en23",
+   "first_audio_s": 0.059536993999984134,
+   "total_s": 1.0464704880000113,
+   "audio_s": 2.96,
+   "sr": 24000
+  },
+  {
+   "id": "en24",
+   "first_audio_s": 0.057309574000043995,
+   "total_s": 0.5167388530000494,
+   "audio_s": 1.36,
+   "sr": 24000
+  },
+  {
+   "id": "en25",
+   "first_audio_s": 0.05733983900000794,
+   "total_s": 0.8619915930000275,
+   "audio_s": 2.4,
+   "sr": 24000
+  },
+  {
+   "id": "en26",
+   "first_audio_s": 0.05681731099997478,
+   "total_s": 0.7244518790000143,
+   "audio_s": 2.0,
+   "sr": 24000
+  },
+  {
+   "id": "en27",
+   "first_audio_s": 0.058492532000002484,
+   "total_s": 0.5480998429999886,
+   "audio_s": 1.44,
+   "sr": 24000
+  },
+  {
+   "id": "en28",
+   "first_audio_s": 0.06022913900000049,
+   "total_s": 0.8429702000000248,
+   "audio_s": 2.32,
+   "sr": 24000
+  },
+  {
+   "id": "en29",
+   "first_audio_s": 0.06062268700003415,
+   "total_s": 0.9428312510000296,
+   "audio_s": 2.64,
+   "sr": 24000
+  },
+  {
+   "id": "en30",
+   "first_audio_s": 0.05825777299997981,
+   "total_s": 0.8657152829999859,
+   "audio_s": 2.4,
+   "sr": 24000
+  },
+  {
+   "id": "en31",
+   "first_audio_s": 0.057771130999981324,
+   "total_s": 0.8387081839999837,
+   "audio_s": 2.32,
+   "sr": 24000
+  },
+  {
+   "id": "en32",
+   "first_audio_s": 0.07029590000001917,
+   "total_s": 0.7560041959999921,
+   "audio_s": 2.08,
+   "sr": 24000
+  },
+  {
+   "id": "en33",
+   "first_audio_s": 0.057392956999990474,
+   "total_s": 0.6772087749999969,
+   "audio_s": 1.84,
+   "sr": 24000
+  },
+  {
+   "id": "en34",
+   "first_audio_s": 0.057054059999984474,
+   "total_s": 0.9940661239999713,
+   "audio_s": 2.8,
+   "sr": 24000
+  },
+  {
+   "id": "en35",
+   "first_audio_s": 0.0589459070000089,
+   "total_s": 0.5999608779999903,
+   "audio_s": 1.6,
+   "sr": 24000
+  },
+  {
+   "id": "en36",
+   "first_audio_s": 0.055967263000013645,
+   "total_s": 0.7860689400000069,
+   "audio_s": 2.16,
+   "sr": 24000
+  },
+  {
+   "id": "en37",
+   "first_audio_s": 0.05694189899998037,
+   "total_s": 0.6736642299999858,
+   "audio_s": 1.84,
+   "sr": 24000
+  },
+  {
+   "id": "en38",
+   "first_audio_s": 0.05734059599996044,
+   "total_s": 1.2747922259999882,
+   "audio_s": 3.68,
+   "sr": 24000
+  },
+  {
+   "id": "en39",
+   "first_audio_s": 0.05815333699996472,
+   "total_s": 0.8138988769999855,
+   "audio_s": 2.24,
+   "sr": 24000
+  },
+  {
+   "id": "en40",
+   "first_audio_s": 0.06484586499999523,
+   "total_s": 0.8435411769999632,
+   "audio_s": 2.32,
+   "sr": 24000
+  },
+  {
+   "id": "zh01",
+   "first_audio_s": 0.057355974000017795,
+   "total_s": 0.24025681900002382,
+   "audio_s": 0.48,
+   "sr": 24000
+  },
+  {
+   "id": "zh02",
+   "first_audio_s": 0.05608669599996574,
+   "total_s": 0.2369277820000093,
+   "audio_s": 0.48,
+   "sr": 24000
+  },
+  {
+   "id": "zh03",
+   "first_audio_s": 0.05774975100001711,
+   "total_s": 0.6212001570000325,
+   "audio_s": 1.68,
+   "sr": 24000
+  },
+  {
+   "id": "zh04",
+   "first_audio_s": 0.05747299400002248,
+   "total_s": 0.9424714769999696,
+   "audio_s": 2.64,
+   "sr": 24000
+  },
+  {
+   "id": "zh05",
+   "first_audio_s": 0.05666458899997906,
+   "total_s": 0.3426477179999665,
+   "audio_s": 0.8,
+   "sr": 24000
+  },
+  {
+   "id": "zh06",
+   "first_audio_s": 0.05576304600003823,
+   "total_s": 0.36426176200001237,
+   "audio_s": 0.88,
+   "sr": 24000
+  },
+  {
+   "id": "zh07",
+   "first_audio_s": 0.05771253599999682,
+   "total_s": 0.8629940970000121,
+   "audio_s": 2.4,
+   "sr": 24000
+  },
+  {
+   "id": "zh08",
+   "first_audio_s": 0.05703735399998777,
+   "total_s": 2.052868095000008,
+   "audio_s": 6.08,
+   "sr": 24000
+  },
+  {
+   "id": "zh09",
+   "first_audio_s": 0.05671340800000735,
+   "total_s": 0.2869396720000168,
+   "audio_s": 0.64,
+   "sr": 24000
+  },
+  {
+   "id": "zh10",
+   "first_audio_s": 0.05522238800000423,
+   "total_s": 0.4128688659999966,
+   "audio_s": 1.04,
+   "sr": 24000
+  },
+  {
+   "id": "zh11",
+   "first_audio_s": 0.055088584000031915,
+   "total_s": 0.3407145470000046,
+   "audio_s": 0.8,
+   "sr": 24000
+  },
+  {
+   "id": "zh12",
+   "first_audio_s": 0.05834431499999937,
+   "total_s": 0.7016608420000239,
+   "audio_s": 1.92,
+   "sr": 24000
+  },
+  {
+   "id": "zh13",
+   "first_audio_s": 0.05786116100000527,
+   "total_s": 0.5696922920000134,
+   "audio_s": 1.52,
+   "sr": 24000
+  },
+  {
+   "id": "zh14",
+   "first_audio_s": 0.05665291000002526,
+   "total_s": 0.5165197260000127,
+   "audio_s": 1.36,
+   "sr": 24000
+  },
+  {
+   "id": "zh15",
+   "first_audio_s": 0.057328024000014466,
+   "total_s": 0.416999589999989,
+   "audio_s": 1.04,
+   "sr": 24000
+  },
+  {
+   "id": "zh16",
+   "first_audio_s": 0.05648808000000827,
+   "total_s": 0.8888293859999976,
+   "audio_s": 2.48,
+   "sr": 24000
+  },
+  {
+   "id": "zh17",
+   "first_audio_s": 0.05716606400000046,
+   "total_s": 1.2494491880000282,
+   "audio_s": 3.6,
+   "sr": 24000
+  },
+  {
+   "id": "zh18",
+   "first_audio_s": 0.055845033000025524,
+   "total_s": 0.5417342070000473,
+   "audio_s": 1.44,
+   "sr": 24000
+  },
+  {
+   "id": "zh19",
+   "first_audio_s": 0.05544370100000151,
+   "total_s": 0.44123865799997475,
+   "audio_s": 1.12,
+   "sr": 24000
+  },
+  {
+   "id": "zh20",
+   "first_audio_s": 0.05576343800004224,
+   "total_s": 0.3621544760000006,
+   "audio_s": 0.88,
+   "sr": 24000
+  },
+  {
+   "id": "zh21",
+   "first_audio_s": 0.055282717000011417,
+   "total_s": 0.46557215500001803,
+   "audio_s": 1.2,
+   "sr": 24000
+  },
+  {
+   "id": "zh22",
+   "first_audio_s": 0.05411077700000533,
+   "total_s": 0.8382848569999624,
+   "audio_s": 2.32,
+   "sr": 24000
+  },
+  {
+   "id": "zh23",
+   "first_audio_s": 0.056729555000003984,
+   "total_s": 0.571757300999991,
+   "audio_s": 1.52,
+   "sr": 24000
+  },
+  {
+   "id": "zh24",
+   "first_audio_s": 0.055335824999986016,
+   "total_s": 0.7432054889999904,
+   "audio_s": 2.08,
+   "sr": 24000
+  },
+  {
+   "id": "zh25",
+   "first_audio_s": 0.05602096000001211,
+   "total_s": 0.5732609860000366,
+   "audio_s": 1.52,
+   "sr": 24000
+  },
+  {
+   "id": "zh26",
+   "first_audio_s": 0.060672646999989865,
+   "total_s": 0.9212458989999845,
+   "audio_s": 2.56,
+   "sr": 24000
+  },
+  {
+   "id": "zh27",
+   "first_audio_s": 0.06211558400002559,
+   "total_s": 0.5992466839999793,
+   "audio_s": 1.6,
+   "sr": 24000
+  },
+  {
+   "id": "zh28",
+   "first_audio_s": 0.05755126700000801,
+   "total_s": 0.4188160560000256,
+   "audio_s": 1.04,
+   "sr": 24000
+  },
+  {
+   "id": "zh29",
+   "first_audio_s": 0.06087672199998906,
+   "total_s": 0.4192804499999738,
+   "audio_s": 1.04,
+   "sr": 24000
+  },
+  {
+   "id": "zh30",
+   "first_audio_s": 0.05683025100000805,
+   "total_s": 0.59583806400002,
+   "audio_s": 1.6,
+   "sr": 24000
+  },
+  {
+   "id": "zh31",
+   "first_audio_s": 0.05681238300002178,
+   "total_s": 0.5968967360000192,
+   "audio_s": 1.6,
+   "sr": 24000
+  },
+  {
+   "id": "zh32",
+   "first_audio_s": 0.06100250399998686,
+   "total_s": 0.5753189469999711,
+   "audio_s": 1.52,
+   "sr": 24000
+  },
+  {
+   "id": "zh33",
+   "first_audio_s": 0.057388521999996556,
+   "total_s": 0.472321887000021,
+   "audio_s": 1.2,
+   "sr": 24000
+  },
+  {
+   "id": "zh34",
+   "first_audio_s": 0.056343255999991015,
+   "total_s": 0.7219421220000299,
+   "audio_s": 2.0,
+   "sr": 24000
+  },
+  {
+   "id": "zh35",
+   "first_audio_s": 0.055280942000024424,
+   "total_s": 0.36515427199998385,
+   "audio_s": 0.88,
+   "sr": 24000
+  },
+  {
+   "id": "zh36",
+   "first_audio_s": 0.055185650000055375,
+   "total_s": 0.492195713000001,
+   "audio_s": 1.28,
+   "sr": 24000
+  },
+  {
+   "id": "zh37",
+   "first_audio_s": 0.06046834800002898,
+   "total_s": 0.5745126300000152,
+   "audio_s": 1.52,
+   "sr": 24000
+  },
+  {
+   "id": "zh38",
+   "first_audio_s": 0.06027090700001736,
+   "total_s": 0.6488423729999795,
+   "audio_s": 1.76,
+   "sr": 24000
+  },
+  {
+   "id": "zh39",
+   "first_audio_s": 0.058332024999970145,
+   "total_s": 0.5990374269999847,
+   "audio_s": 1.6,
+   "sr": 24000
+  },
+  {
+   "id": "zh40",
+   "first_audio_s": 0.060169358999985434,
+   "total_s": 0.8403900920000069,
+   "audio_s": 2.32,
+   "sr": 24000
+  }
+ ],
+ "conc8": [
+  {
+   "id": "en04",
+   "first_audio_s": 7.288363328999992,
+   "total_s": 7.893339268999966,
+   "audio_s": 1.04,
+   "sr": 24000
+  },
+  {
+   "id": "en03",
+   "first_audio_s": 7.288960103000022,
+   "total_s": 8.02561496100003,
+   "audio_s": 1.36,
+   "sr": 24000
+  },
+  {
+   "id": "en05",
+   "first_audio_s": 7.286492416999977,
+   "total_s": 8.173885589999998,
+   "audio_s": 1.68,
+   "sr": 24000
+  },
+  {
+   "id": "en06",
+   "first_audio_s": 7.286310069000024,
+   "total_s": 8.17465317,
+   "audio_s": 1.68,
+   "sr": 24000
+  },
+  {
+   "id": "en07",
+   "first_audio_s": 7.286518501000046,
+   "total_s": 8.431081465000034,
+   "audio_s": 2.24,
+   "sr": 24000
+  },
+  {
+   "id": "en01",
+   "first_audio_s": 0.05835029399997893,
+   "total_s": 8.634773438000025,
+   "audio_s": 2.8,
+   "sr": 24000
+  },
+  {
+   "id": "en02",
+   "first_audio_s": 7.292045065000025,
+   "total_s": 8.76903349600002,
+   "audio_s": 3.04,
+   "sr": 24000
+  },
+  {
+   "id": "en08",
+   "first_audio_s": 7.284321757999976,
+   "total_s": 8.994031292999978,
+   "audio_s": 3.6,
+   "sr": 24000
+  },
+  {
+   "id": "en09",
+   "first_audio_s": 0.1021040069999799,
+   "total_s": 1.1712573159999806,
+   "audio_s": 2.24,
+   "sr": 24000
+  },
+  {
+   "id": "en13",
+   "first_audio_s": 0.10279744500002153,
+   "total_s": 0.8283341919999998,
+   "audio_s": 1.44,
+   "sr": 24000
+  },
+  {
+   "id": "en10",
+   "first_audio_s": 0.1018957669999736,
+   "total_s": 1.240276563000009,
+   "audio_s": 2.32,
+   "sr": 24000
+  },
+  {
+   "id": "en12",
+   "first_audio_s": 0.13262036800000487,
+   "total_s": 1.094293171000004,
+   "audio_s": 2.08,
+   "sr": 24000
+  },
+  {
+   "id": "en11",
+   "first_audio_s": 0.1344261499999675,
+   "total_s": 1.3078933769999708,
+   "audio_s": 2.56,
+   "sr": 24000
+  },
+  {
+   "id": "en14",
+   "first_audio_s": 0.10092572899998231,
+   "total_s": 0.984675578000008,
+   "audio_s": 1.84,
+   "sr": 24000
+  },
+  {
+   "id": "en20",
+   "first_audio_s": 0.08759415100001888,
+   "total_s": 0.4399981740000385,
+   "audio_s": 0.72,
+   "sr": 24000
+  },
+  {
+   "id": "en15",
+   "first_audio_s": 0.10131183300001112,
+   "total_s": 1.0577913809999586,
+   "audio_s": 2.0,
+   "sr": 24000
+  },
+  {
+   "id": "en17",
+   "first_audio_s": 0.09519341399999348,
+   "total_s": 0.9177605709999739,
+   "audio_s": 1.76,
+   "sr": 24000
+  },
+  {
+   "id": "en22",
+   "first_audio_s": 0.1122288669999989,
+   "total_s": 0.5111646490000226,
+   "audio_s": 0.8,
+   "sr": 24000
+  },
+  {
+   "id": "en18",
+   "first_audio_s": 0.0971634659999836,
+   "total_s": 1.0196259040000086,
+   "audio_s": 2.08,
+   "sr": 24000
+  },
+  {
+   "id": "en16",
+   "first_audio_s": 0.12570897400001968,
+   "total_s": 1.4634447390000105,
+   "audio_s": 2.96,
+   "sr": 24000
+  },
+  {
+   "id": "en21",
+   "first_audio_s": 0.1001274550000062,
+   "total_s": 1.0217388460000052,
+   "audio_s": 2.0,
+   "sr": 24000
+  },
+  {
+   "id": "en24",
+   "first_audio_s": 0.09994307699997762,
+   "total_s": 0.9423795000000155,
+   "audio_s": 1.84,
+   "sr": 24000
+  },
+  {
+   "id": "en27",
+   "first_audio_s": 0.08765987499998573,
+   "total_s": 0.6151492749999647,
+   "audio_s": 1.12,
+   "sr": 24000
+  },
+  {
+   "id": "en19",
+   "first_audio_s": 0.09522745800001076,
+   "total_s": 1.730245961000037,
+   "audio_s": 3.68,
+   "sr": 24000
+  },
+  {
+   "id": "en25",
+   "first_audio_s": 0.11324091199998065,
+   "total_s": 1.4432316420000006,
+   "audio_s": 2.96,
+   "sr": 24000
+  },
+  {
+   "id": "en26",
+   "first_audio_s": 0.12142815400000018,
+   "total_s": 1.2997022690000222,
+   "audio_s": 2.64,
+   "sr": 24000
+  },
+  {
+   "id": "en28",
+   "first_audio_s": 0.11296100800001341,
+   "total_s": 1.1846707939999988,
+   "audio_s": 2.32,
+   "sr": 24000
+  },
+  {
+   "id": "en23",
+   "first_audio_s": 0.08070102800002132,
+   "total_s": 2.30490241199999,
+   "audio_s": 5.04,
+   "sr": 24000
+  },
+  {
+   "id": "en32",
+   "first_audio_s": 0.0966260849999685,
+   "total_s": 1.0360430270000052,
+   "audio_s": 2.08,
+   "sr": 24000
+  },
+  {
+   "id": "en30",
+   "first_audio_s": 0.10372964499998716,
+   "total_s": 1.3241885649999858,
+   "audio_s": 2.64,
+   "sr": 24000
+  },
+  {
+   "id": "en31",
+   "first_audio_s": 0.10522655700003725,
+   "total_s": 1.2346612659999892,
+   "audio_s": 2.48,
+   "sr": 24000
+  },
+  {
+   "id": "en29",
+   "first_audio_s": 0.10495520500001021,
+   "total_s": 1.834237091000034,
+   "audio_s": 3.84,
+   "sr": 24000
+  },
+  {
+   "id": "en35",
+   "first_audio_s": 0.09973271100000147,
+   "total_s": 0.8452293359999885,
+   "audio_s": 1.52,
+   "sr": 24000
+  },
+  {
+   "id": "en34",
+   "first_audio_s": 0.12735174400000915,
+   "total_s": 1.3779764170000135,
+   "audio_s": 2.8,
+   "sr": 24000
+  },
+  {
+   "id": "zh01",
+   "first_audio_s": 0.10274082300003329,
+   "total_s": 0.44470447700001614,
+   "audio_s": 0.72,
+   "sr": 24000
+  },
+  {
+   "id": "en36",
+   "first_audio_s": 0.1329054480000309,
+   "total_s": 1.05840596500002,
+   "audio_s": 2.08,
+   "sr": 24000
+  },
+  {
+   "id": "en37",
+   "first_audio_s": 0.1191866849999883,
+   "total_s": 1.127000757000019,
+   "audio_s": 2.16,
+   "sr": 24000
+  },
+  {
+   "id": "en40",
+   "first_audio_s": 0.12241200599999047,
+   "total_s": 0.9379546320000145,
+   "audio_s": 1.76,
+   "sr": 24000
+  },
+  {
+   "id": "zh02",
+   "first_audio_s": 0.09892924700000094,
+   "total_s": 0.739468128999988,
+   "audio_s": 1.28,
+   "sr": 24000
+  },
+  {
+   "id": "en39",
+   "first_audio_s": 0.11394482399998651,
+   "total_s": 1.4371816290000083,
+   "audio_s": 2.88,
+   "sr": 24000
+  },
+  {
+   "id": "zh05",
+   "first_audio_s": 0.09175354799998559,
+   "total_s": 0.4371788220000212,
+   "audio_s": 0.64,
+   "sr": 24000
+  },
+  {
+   "id": "en33",
+   "first_audio_s": 0.1284022529999902,
+   "total_s": 2.290349935999984,
+   "audio_s": 4.8,
+   "sr": 24000
+  },
+  {
+   "id": "zh06",
+   "first_audio_s": 0.11807073500000342,
+   "total_s": 0.5033949489999827,
+   "audio_s": 0.72,
+   "sr": 24000
+  },
+  {
+   "id": "en38",
+   "first_audio_s": 0.12149042300001156,
+   "total_s": 1.7682286059999797,
+   "audio_s": 3.6,
+   "sr": 24000
+  },
+  {
+   "id": "zh09",
+   "first_audio_s": 0.08338696200002005,
+   "total_s": 0.4229653290000215,
+   "audio_s": 0.56,
+   "sr": 24000
+  },
+  {
+   "id": "zh03",
+   "first_audio_s": 0.12036217100001068,
+   "total_s": 1.3064532620000477,
+   "audio_s": 2.48,
+   "sr": 24000
+  },
+  {
+   "id": "zh10",
+   "first_audio_s": 0.10953290800000559,
+   "total_s": 0.5486929030000169,
+   "audio_s": 0.8,
+   "sr": 24000
+  },
+  {
+   "id": "zh11",
+   "first_audio_s": 0.12152789699996447,
+   "total_s": 0.5088249369999858,
+   "audio_s": 0.72,
+   "sr": 24000
+  },
+  {
+   "id": "zh04",
+   "first_audio_s": 0.1106911269999955,
+   "total_s": 1.3654287499999782,
+   "audio_s": 2.64,
+   "sr": 24000
+  },
+  {
+   "id": "zh07",
+   "first_audio_s": 0.09854011800001672,
+   "total_s": 1.0805586070000004,
+   "audio_s": 2.0,
+   "sr": 24000
+  },
+  {
+   "id": "zh13",
+   "first_audio_s": 0.10158910199999127,
+   "total_s": 0.8797625039999843,
+   "audio_s": 1.68,
+   "sr": 24000
+  },
+  {
+   "id": "zh14",
+   "first_audio_s": 0.09438706399998864,
+   "total_s": 0.7238776579999922,
+   "audio_s": 1.36,
+   "sr": 24000
+  },
+  {
+   "id": "zh08",
+   "first_audio_s": 0.10912068399994723,
+   "total_s": 1.5013955239999746,
+   "audio_s": 3.04,
+   "sr": 24000
+  },
+  {
+   "id": "zh16",
+   "first_audio_s": 0.08462929300003452,
+   "total_s": 0.8530062130000147,
+   "audio_s": 1.68,
+   "sr": 24000
+  },
+  {
+   "id": "zh15",
+   "first_audio_s": 0.10941587600001412,
+   "total_s": 0.9902776920000065,
+   "audio_s": 1.92,
+   "sr": 24000
+  },
+  {
+   "id": "zh18",
+   "first_audio_s": 0.08766597999999703,
+   "total_s": 0.6680539309999745,
+   "audio_s": 1.2,
+   "sr": 24000
+  },
+  {
+   "id": "zh12",
+   "first_audio_s": 0.10728621299995211,
+   "total_s": 1.4815833669999847,
+   "audio_s": 2.96,
+   "sr": 24000
+  },
+  {
+   "id": "zh19",
+   "first_audio_s": 0.11305629200001022,
+   "total_s": 0.6190156879999904,
+   "audio_s": 0.96,
+   "sr": 24000
+  },
+  {
+   "id": "zh17",
+   "first_audio_s": 0.09863313400001061,
+   "total_s": 1.1235150690000069,
+   "audio_s": 2.16,
+   "sr": 24000
+  },
+  {
+   "id": "zh20",
+   "first_audio_s": 0.12070887099997663,
+   "total_s": 0.6337110640000105,
+   "audio_s": 0.96,
+   "sr": 24000
+  },
+  {
+   "id": "zh21",
+   "first_audio_s": 0.09170820800000001,
+   "total_s": 0.672300301000007,
+   "audio_s": 1.12,
+   "sr": 24000
+  },
+  {
+   "id": "zh23",
+   "first_audio_s": 0.13015257700004668,
+   "total_s": 0.8230983509999987,
+   "audio_s": 1.52,
+   "sr": 24000
+  },
+  {
+   "id": "zh25",
+   "first_audio_s": 0.11834721000002446,
+   "total_s": 0.7549338649999981,
+   "audio_s": 1.36,
+   "sr": 24000
+  },
+  {
+   "id": "zh28",
+   "first_audio_s": 0.08436846199998627,
+   "total_s": 0.5667213090000018,
+   "audio_s": 1.04,
+   "sr": 24000
+  },
+  {
+   "id": "zh22",
+   "first_audio_s": 0.0832916009999849,
+   "total_s": 1.1094684230000098,
+   "audio_s": 2.16,
+   "sr": 24000
+  },
+  {
+   "id": "zh24",
+   "first_audio_s": 0.0915421899999842,
+   "total_s": 1.0330416850000006,
+   "audio_s": 2.0,
+   "sr": 24000
+  },
+  {
+   "id": "zh26",
+   "first_audio_s": 0.1011205610000161,
+   "total_s": 0.947903580000002,
+   "audio_s": 1.84,
+   "sr": 24000
+  },
+  {
+   "id": "zh27",
+   "first_audio_s": 0.12200812499997937,
+   "total_s": 0.9710663259999706,
+   "audio_s": 1.84,
+   "sr": 24000
+  },
+  {
+   "id": "zh33",
+   "first_audio_s": 0.11694614600003206,
+   "total_s": 0.5127954170000066,
+   "audio_s": 0.8,
+   "sr": 24000
+  },
+  {
+   "id": "zh29",
+   "first_audio_s": 0.10107467499994982,
+   "total_s": 1.0383310169999618,
+   "audio_s": 2.08,
+   "sr": 24000
+  },
+  {
+   "id": "zh32",
+   "first_audio_s": 0.12674952599996914,
+   "total_s": 0.7009477959999799,
+   "audio_s": 1.2,
+   "sr": 24000
+  },
+  {
+   "id": "zh35",
+   "first_audio_s": 0.11229581800000688,
+   "total_s": 0.4501938930000051,
+   "audio_s": 0.64,
+   "sr": 24000
+  },
+  {
+   "id": "zh30",
+   "first_audio_s": 0.10380507899998292,
+   "total_s": 0.9779875169999741,
+   "audio_s": 1.84,
+   "sr": 24000
+  },
+  {
+   "id": "zh36",
+   "first_audio_s": 0.10424586999999974,
+   "total_s": 0.6560521999999764,
+   "audio_s": 1.12,
+   "sr": 24000
+  },
+  {
+   "id": "zh31",
+   "first_audio_s": 0.1214133060000222,
+   "total_s": 1.1409185760000469,
+   "audio_s": 2.16,
+   "sr": 24000
+  },
+  {
+   "id": "zh34",
+   "first_audio_s": 0.10676961999996593,
+   "total_s": 1.137571610000009,
+   "audio_s": 2.24,
+   "sr": 24000
+  },
+  {
+   "id": "zh39",
+   "first_audio_s": 0.09116171100004067,
+   "total_s": 0.6324483810000174,
+   "audio_s": 1.12,
+   "sr": 24000
+  },
+  {
+   "id": "zh38",
+   "first_audio_s": 0.10379039699995474,
+   "total_s": 0.758872647999965,
+   "audio_s": 1.36,
+   "sr": 24000
+  },
+  {
+   "id": "zh40",
+   "first_audio_s": 0.08012794000001122,
+   "total_s": 0.8148967160000211,
+   "audio_s": 1.6,
+   "sr": 24000
+  },
+  {
+   "id": "zh37",
+   "first_audio_s": 0.07493559499999947,
+   "total_s": 1.1108280330000184,
+   "audio_s": 2.4,
+   "sr": 24000
+  }
+ ],
+ "conc8_wall_s": 17.881202502000008,
+ "streaming": true,
+ "cmd": [
+  "vllm",
+  "serve",
+  "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice",
+  "--omni",
+  "--port",
+  "8091",
+  "--trust-remote-code",
+  "--deploy-config",
+  "/usr/local/lib/python3.12/dist-packages/vllm_omni/deploy/qwen3_tts.yaml"
+ ],
+ "quant_log": [
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.13._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.13._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.14._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.14._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.2._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.2._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.3._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.3._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.4._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.4._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.5._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.5._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.6._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.6._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.7._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.7._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.8._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.8._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.9._codebook.cluster_usage with dtype torch.float32 into parameter with dtype torch.bfloat16",
+  "\u001b[0;36m(StageEngineCoreProc_stage1_replica0 pid=322)\u001b[0;0m \u001b[33mWARNING\u001b[0m \u001b[90m12-22 04:49:12\u001b[0m \u001b[90m[utils.py:345]\u001b[0m Attempted to load weight decoder.quantizer.rvq_rest.vq.layers.9._codebook.embedding_sum with dtype torch.float32 into parameter with dtype torch.bfloat16"
+ ],
+ "container_s": 434.325146485
+}

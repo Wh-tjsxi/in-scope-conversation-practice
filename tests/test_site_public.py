@@ -206,6 +206,21 @@ def test_a_signed_in_learner_uses_their_own_id_and_duplicate_keys_cannot_sneak_p
     assert answer.status_code == 403 and len(seen) == 2
 
 
+@pytest.mark.parametrize("method, path, body", [
+    ("POST", "/api/learners/{id}/material", {"text": "A napkin.", "scene_id": "coffee"}),
+    ("GET", "/api/learners/{id}/targets", None),
+    ("POST", "/api/learners/{id}/targets", {"keep": []}),
+])
+def test_material_and_targets_are_only_for_the_signed_in_learners_own_id(method, path, body):
+    seen = []
+    client = make(seen_api=seen)
+    own = learner_id_for("github:42")
+    assert client.request(method, path.format(id=own), json=body, headers=session_for("github:42")).status_code == 200
+    other = client.request(method, path.format(id="lin"), json=body, headers=session_for("github:42"))
+    guest = client.request(method, path.format(id=own), json=body)
+    assert other.status_code == 403 and guest.status_code == 403 and len(seen) == 1
+
+
 def test_a_guest_cannot_use_an_accounts_learner_id_once_sign_in_exists():
     seen = []
     assert make(seen_api=seen).get("/api/learners/gh_42/entries").status_code == 403
