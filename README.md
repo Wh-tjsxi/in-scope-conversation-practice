@@ -27,6 +27,8 @@ You know hundreds of words, yet you freeze when someone talks to you: one unknow
 <p align="center"><img src="docs/brand/demo.gif" alt="A spoken turn on the live site: the learner taps and speaks, the words appear, Mia answers out loud" width="100%"></p>
 <p align="center"><sub>Recorded on the live site: tap, speak, and Mia answers out loud.</sub></p>
 
+<p align="center"><img src="docs/brand/scope-lock-en.png" alt="How Mia stays inside your words: your word list; three replies written at once, each word checked as it is written, one dropped at a word you don't know; you hear the first reply that stays inside your words, with a lesson word's meaning under it" width="100%"></p>
+
 - **In scope, by construction.** Your words live in a dictionary. Every word Mia writes is checked against it as
   it streams, and a line that steps outside is dropped before you hear it. **0 out-of-scope lines in 7,772 test
   lines.**
