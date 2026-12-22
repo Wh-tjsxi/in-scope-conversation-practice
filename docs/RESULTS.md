@@ -27,7 +27,7 @@ Files: `bench/results/cloud-replay-1-*.jsonl`, `cloud-load-{8,16,32,64}-*.jsonl`
   the GPU is full (about 22 model lines a second): the 1.0 s hard stop holds, but more lines are cut short ("clean
   start") or replaced by the backup line. At 64 it is overloaded.
 - **Scope:** across all 7,772 turns, not one line used a word outside the learner's dictionary (the coffee scene
-  allows 0 new words).
+  allowed 0 new words in these runs; it now allows up to 3 and 25% of a line, not yet measured on the GPU).
 - **Cost:** an L4 is about $0.80 an hour on Modal (price page, read 2026-12-18): about **$0.05 per learner-hour** at
   16 non-stop learners. Asleep it costs nothing.
 - **Prefix cache:** 96.7–97.1% of prompt tokens were already computed (vLLM's own counters): the 3 attempts of a turn
@@ -53,6 +53,25 @@ Probe (step 5): C raw streams at once, from the laptop.
 | 8 | 290 ms | 339 ms |
 | 32 | 412 ms | 485 ms |
 | 96 | 1010 ms | 1081 ms |
+
+## Where the limit is at 32 learners: the GPU, not the API's Python
+
+`deploy/load_sampler.py` (on with `SCENE_SAMPLE_LOAD=1` at deploy time) logged, once a second, each process group's CPU
+use (100% = one core) and `nvidia-smi`'s GPU utilization. One 32-learner run from Modal's cloud, 2026-12-22: 19.2 model
+lines/s, 451 generated tokens/s, 0 lines with words outside the dictionary (`cloud-load-32-1797900109.jsonl`; the 79
+samples in `cloud-load-32-1797900109-samples.txt`).
+
+| Part | CPU, median (max) |
+|---|---|
+| scene API (uvicorn, Python) | 36% (54%) of one core |
+| vLLM's HTTP front end | 56% (75%) |
+| vLLM's engine process | 132% (163%) |
+| cores visible | 17 |
+| **GPU utilization** | **median 100%; ≥ 90% in 62 of 79 samples** |
+
+Reading it: the API is never near a full core while the GPU is busy almost every second, so a faster API (e.g. Rust)
+would not raise throughput. Limits: one run; "utilization" only says a kernel was running, not whether memory
+bandwidth or compute is the limit; the samples include a few idle seconds at the edges.
 
 ## Cold start (the server wakes after sleeping)
 

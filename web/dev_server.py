@@ -1,0 +1,135 @@
+"""
+dev_server.py - the practice website: on your own computer as below, and in public via deploy/modal_site.py (which
+adds rate limits, the daily GPU pool, and Google/GitHub sign-in: web/limits.py, web/auth.py).
+
+    .venv/bin/uvicorn web.dev_server:site_from_env --factory --port 8080       # then open http://127.0.0.1:8080
+
+The browser never sees the API token. This server serves the page from web/static/ and passes only the routes the
+page needs on to the scene API, adding the token itself. Settings: SCENE_API_URL (default: the Modal deployment);
+the token from SCENE_API_TOKEN, else SCENE_MODEL_TOKEN in .env (the deployment uses that value for both).
+"""
+
+import json
+import os
+import re
+from pathlib import Path
+
+import httpx
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from web.auth import ACCOUNT_PREFIXES, Auth, account_of, add_auth_routes, auth_from_env
+from web.limits import Limits
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_API_URL = "https://wh-tjsxi--scene-practice-vllm-serve.us-east.modal.run"
+WAKE_SECONDS = 900                  # a sleeping GPU takes about 2 minutes to wake; Modal redirects meanwhile
+LEARNER = r"[A-Za-z0-9_-]{1,64}"
+PASSED_ON = re.compile(rf"GET /health|POST /learners|POST /learners/{LEARNER}/entries|"
+                       rf"GET /learners/{LEARNER}/entries|POST /talk")
+
+
+REGIONS = ("us", "eu", "ap")
+REFUSALS = {   # (reason, signed in) -> the message shown on the page; both languages, the page shows it as is
+    "minute": "Too many requests in a minute: please wait a little. 请求太频繁，请稍等片刻。",
+    "visitor_day": "That's today's guest allowance: sign in for more, or come back tomorrow. "
+                   "今天的访客额度已用完：登录可获得更多，或明天再来。",
+    "visitor_day_account": "That's today's practice allowance: come back tomorrow. 今天的练习额度已用完，明天再来吧。",
+    "pool_day": "The practice site has used today's shared time: come back tomorrow (it resets at midnight UTC). "
+                "今天的共享练习时间已用完，明天再来吧（UTC 午夜重置）。",
+}
+
+
+def create_site(api_url: str, token: str, transport: httpx.AsyncBaseTransport | None = None,
+                region_urls: dict[str, str] | None = None, limits: Limits | None = None, auth: Auth | None = None,
+                auth_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+    """region_urls: a deployed region's address ({"eu": "https://…"}). The page names its learner's home region in the
+    X-Scene-Region header; a region with no address yet (or none named) goes to api_url.
+    limits: the public site's rate limits and daily pool (None: no limits, as on your own computer).
+    auth: Google/GitHub sign-in (None: guests only). A signed-in learner may touch only their own learner id."""
+    if not token:
+        raise ValueError("an API token is required")
+    urls = {"": api_url, **{name: url for name, url in (region_urls or {}).items() if name in REGIONS and url}}
+    clients = {name: httpx.AsyncClient(base_url=url.rstrip("/"), headers={"Authorization": f"Bearer {token}"},
+                                       timeout=WAKE_SECONDS, follow_redirects=True, transport=transport)
+               for name, url in urls.items()}
+    site = FastAPI(title="Scene practice")
+    allowance = {"guest": limits.tiers[False][1], "signed_in": limits.tiers[True][1]} if limits else None
+    add_auth_routes(site, auth, httpx.AsyncClient(timeout=15, transport=auth_transport), allowance)
+
+    @site.api_route("/api/{path:path}", methods=["GET", "POST"])
+    async def pass_on(path: str, request: Request) -> Response:
+        route = f"{request.method} /{path}"
+        if PASSED_ON.fullmatch(route) is None:
+            return Response(status_code=404)
+        body = await request.body()
+        who = account_of(request, auth)
+        body, problem = _check_owner(path, body, who, reserve=auth is not None)
+        if problem:
+            return JSONResponse({"detail": problem}, 403)
+        if limits is not None:
+            refused = await limits.refuse(who["account"] if who else _address(request), who is not None,
+                                          turn=route == "POST /talk")
+            if refused:
+                reason, seconds = refused
+                key = "visitor_day_account" if reason == "visitor_day" and who else reason
+                return JSONResponse({"detail": REFUSALS[key], "limit": reason}, 429,
+                                    headers={"Retry-After": str(seconds)})
+        api = clients.get(request.headers.get("x-scene-region", ""), clients[""])
+        try:
+            answer = await api.request(request.method, f"/{path}", content=body,
+                                       headers={"Content-Type": "application/json"})
+        except httpx.HTTPError as problem:
+            return Response(f'{{"detail": "the practice server could not be reached: {type(problem).__name__}"}}',
+                            502, media_type="application/json")
+        return Response(answer.content, answer.status_code, media_type=answer.headers.get("content-type"))
+
+    site.mount("/", StaticFiles(directory=HERE / "static", html=True))
+    return site
+
+
+def _address(request: Request) -> str:
+    """The visitor's internet address: the first X-Forwarded-For entry (set by the hosting proxy), else the peer."""
+    forwarded = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return forwarded or (request.client.host if request.client else "unknown")
+
+
+def _check_owner(path: str, body: bytes, who: dict | None, reserve: bool) -> tuple[bytes, str | None]:
+    """Every learner id the request names (in its path or its JSON body) must be the signed-in learner's own; a guest
+    may not use an account's id (reserve: only when sign-in exists). Returns the body to send on (re-encoded when it
+    was read, so the API sees exactly what was checked) and a problem, if any."""
+    ids = []
+    if match := re.fullmatch(rf"learners/({LEARNER})/entries", path):
+        ids.append(match[1])
+    if path in ("learners", "talk"):
+        try:
+            data = json.loads(body)
+        except ValueError:
+            data = None
+        if isinstance(data, dict) and "learner_id" in data:
+            ids.append(data["learner_id"])
+            body = json.dumps(data).encode()
+    for named in ids:
+        if who is not None and named != who["learner_id"]:
+            return body, "Signed-in learners can only use their own word list. 登录后只能使用自己的单词表。"
+        if who is None and reserve and isinstance(named, str) and named.startswith(ACCOUNT_PREFIXES):
+            return body, "That practice name belongs to a signed-in account: pick another. 这个练习名属于已登录账户，请换一个。"
+    return body, None
+
+
+def _token_from_env() -> str:
+    token = os.environ.get("SCENE_API_TOKEN", "")
+    env_file = HERE.parent / ".env"
+    if not token and env_file.is_file():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            key, _, value = line.partition("=")
+            if key.strip() == "SCENE_MODEL_TOKEN":
+                token = value.strip().strip("'\"")
+    return token
+
+
+def site_from_env() -> FastAPI:
+    regions = {name: os.environ.get(f"SCENE_API_URL_{name.upper()}", "") for name in REGIONS}
+    return create_site(os.environ.get("SCENE_API_URL", DEFAULT_API_URL), _token_from_env(), region_urls=regions,
+                       auth=auth_from_env())

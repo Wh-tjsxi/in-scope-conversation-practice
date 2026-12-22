@@ -15,6 +15,7 @@ import argparse
 import asyncio
 import json
 import os
+import random
 import re
 import time
 from collections import Counter
@@ -23,28 +24,62 @@ from pathlib import Path
 import httpx
 
 HERE = Path(__file__).resolve().parent
+RETRY_ON = (429, 502, 503)              # busy (admission control) or a front-door hiccup: the page retries these too
+MAX_RETRIES = 8
+EXTRA_WORDS = ("red", "blue", "green", "black", "white", "one", "two", "three", "four", "five", "six", "seven", "eight",
+               "nine", "ten", "apple", "bread", "cake", "milk", "tea", "juice", "water", "egg", "rice", "soup", "cat",
+               "dog", "car", "bus", "book", "phone", "bag", "hat", "shoe", "chair", "table", "door", "window", "sun",
+               "rain", "big", "small", "hot", "cold", "new", "old", "happy", "tired", "today", "tomorrow", "morning",
+               "night", "friend", "mother", "father", "school", "work", "home", "park", "music")
+
+
+def retry_pause(retry: int) -> float:
+    """Seconds before retry number `retry` (1, 2, ...): 0.3 s, then doubling up to 2 s, +-20% so learners spread out.
+    The page (web/static/index.html) uses the same schedule."""
+    return min(2.0, 0.3 * 2 ** (retry - 1)) * (0.8 + random.random() * 0.4)
 COUNTERS = ("vllm:prompt_tokens_total", "vllm:generation_tokens_total", "vllm:prefix_cache_queries_total",
             "vllm:prefix_cache_hits_total", "vllm:num_preemptions_total")
 
 
-async def play_talk(http: httpx.AsyncClient, learner_id: str, talk: dict) -> list[dict]:
+async def play_talk(http: httpx.AsyncClient, learner_id: str, talk: dict, think: float = 0.0) -> list[dict]:
     """The partner opens, then answers each of the learner's three lines: 4 timed turns."""
     conversation, rows = [], []
     for learner_line in [None] + talk["lines"]:
         if learner_line is not None:
             conversation.append({"who": "learner", "text": learner_line})
         sent = time.monotonic()
-        answer = await http.post("/talk", json={"learner_id": learner_id, "scene_id": "coffee",
-                                                "conversation": conversation})
+        retries, waited = 0, 0.0
+        while True:                     # like the page: busy or a front-door hiccup -> wait a moment, try again
+            tried = time.monotonic()
+            try:
+                answer = await http.post("/talk", json={"learner_id": learner_id, "scene_id": "coffee",
+                                                        "conversation": conversation})
+            except httpx.HTTPError as problem:   # a timeout is a failed turn, not the end of the whole run
+                rows.append({"talk": talk["name"], "level": talk["level"], "learner_said": learner_line or "",
+                             "error": type(problem).__name__, "retries": retries,
+                             "client_ms": int((time.monotonic() - sent) * 1000)})
+                return rows
+            if answer.status_code not in RETRY_ON or retries == MAX_RETRIES:
+                break
+            retries += 1
+            pause = retry_pause(retries)
+            waited += pause
+            await asyncio.sleep(pause)
         if answer.status_code != 200:
             # A load test counts failures instead of stopping at the first one; this talk ends here.
             rows.append({"talk": talk["name"], "level": talk["level"], "learner_said": learner_line or "",
-                         "error": answer.status_code, "client_ms": int((time.monotonic() - sent) * 1000)})
+                         "error": answer.status_code, "retries": retries,
+                         "client_ms": int((time.monotonic() - sent) * 1000)})
             return rows
         turn = answer.json()
-        turn["client_ms"] = int((time.monotonic() - sent) * 1000)        # what the learner's app waited
+        turn["client_ms"] = int((time.monotonic() - sent) * 1000)        # what the learner's app waited, retries too
+        turn["retries"] = retries
+        turn["retry_wait_ms"] = int(waited * 1000)                         # time spent waiting to try again
+        turn["last_try_ms"] = int((time.monotonic() - tried) * 1000)      # the attempt that got in: travel + API
         conversation = conversation + [{"who": "partner", "text": turn["line"]}]
         rows.append({"talk": talk["name"], "level": talk["level"], "learner_said": learner_line or "", **turn})
+        if think:                       # a real person hears the reply, then answers (spoken or typed)
+            await asyncio.sleep(think * (0.5 + random.random()))
     return rows
 
 
@@ -82,6 +117,8 @@ def summarise(all_rows: list[dict], seconds: float, before: dict, after: dict) -
         "errors": dict(Counter(row["error"] for row in errors)),
         "error_rate": round(len(errors) / len(all_rows), 4) if all_rows else None,
         "client_ms": spread([row["client_ms"] for row in rows]),
+        "retry_wait_ms": spread([row.get("retry_wait_ms", 0) for row in rows]),
+        "last_try_ms": spread([row["last_try_ms"] for row in rows if "last_try_ms" in row]),
         "server_turn_ms": spread([row["turn_ms"] for row in rows]),
         "first_word_ms": spread(first_word),
         "source": dict(Counter(row["source"] for row in rows)),
@@ -89,6 +126,9 @@ def summarise(all_rows: list[dict], seconds: float, before: dict, after: dict) -
         "lines_with_new_words": sum(1 for row in rows if row["new_words"]),
         "turns_per_second": round(len(rows) / seconds, 2),
         "model_lines_per_second": round(sum(1 for row in rows if row["source"] != "backup") / seconds, 2),
+        "full_replies_per_second": round(sum(1 for row in rows if row["source"] == "race") / seconds, 2),
+        "turns_told_busy": sum(1 for row in all_rows if row.get("retries")),
+        "busy_retries": sum(row.get("retries", 0) for row in all_rows),
         "server": {
             "prompt_tokens": int(used["vllm:prompt_tokens_total"]),
             "generated_tokens": int(used["vllm:generation_tokens_total"]),
@@ -104,6 +144,10 @@ async def main() -> None:
     parser.add_argument("mode", choices=["replay", "load"])
     parser.add_argument("--learners", type=int, default=8, help="load: learners talking at the same moment")
     parser.add_argument("--seconds", type=float, default=60, help="load: how long to keep them talking")
+    parser.add_argument("--think", type=float, default=0, help="load: average pause after each reply, seconds")
+    parser.add_argument("--unique-words", action="store_true",
+                        help="load: each learner has their own word list (level list + 5 extra words), as real users "
+                             "do, so prompts differ and the prefix cache is not flattered by two shared lists")
     args = parser.parse_args()
     talks = json.loads((HERE / "talks.json").read_text(encoding="utf-8"))["talks"]
     learners = json.loads((HERE / "learners.json").read_text(encoding="utf-8"))
@@ -115,8 +159,8 @@ async def main() -> None:
         # Wake the server (a cold start is measured separately), create the two learners, warm the prefix cache.
         (await http.get("/health", timeout=900)).raise_for_status()      # a cold start answers only when ready
         for level, entries in learners.items():
-            (await http.post("/learners", json={"learner_id": f"bench-{level}"})).raise_for_status()
-            (await http.post(f"/learners/bench-{level}/entries", json={"entries": entries})).raise_for_status()
+            (await http.post("/learners", json={"learner_id": f"bench-{level}"}, timeout=900)).raise_for_status()
+            (await http.post(f"/learners/bench-{level}/entries", json={"entries": entries}, timeout=900)).raise_for_status()
         await play_talk(http, f"bench-{talks[0]['level']}", talks[0])
 
         before = await read_counters(http)
@@ -128,11 +172,24 @@ async def main() -> None:
         else:
             stop_at = started + args.seconds
 
+            def learner_id(level: str, number: int) -> str:
+                return f"bench-{level}-{number}" if args.unique_words else f"bench-{level}"
+
+            if args.unique_words:                # set up before the clock starts, so setup is not measured
+                async def own_words(level: str, number: int) -> None:
+                    extra = random.Random(number).sample(EXTRA_WORDS, 5)
+                    (await http.post("/learners", json={"learner_id": learner_id(level, number)}, timeout=900)).raise_for_status()
+                    (await http.post(f"/learners/{learner_id(level, number)}/entries",
+                                     json={"entries": learners[level] + extra}, timeout=900)).raise_for_status()
+                await asyncio.gather(*(own_words(level, number) for level in learners for number in range(args.learners)))
+                started = time.monotonic()
+                stop_at = started + args.seconds
+
             async def learner(number: int) -> None:
                 index = number
                 while time.monotonic() < stop_at:
                     talk = talks[index % len(talks)]
-                    rows.extend(await play_talk(http, f"bench-{talk['level']}", talk))
+                    rows.extend(await play_talk(http, learner_id(talk["level"], number), talk, args.think))
                     index += args.learners
 
             await asyncio.gather(*(learner(number) for number in range(args.learners)))
@@ -143,7 +200,7 @@ async def main() -> None:
     if args.mode == "load":
         learner_count = args.learners
     summary = summarise(rows, seconds, before, after)
-    summary.update({"mode": args.mode, "learners": learner_count, "seconds": round(seconds, 1)})
+    summary.update({"mode": args.mode, "learners": learner_count, "seconds": round(seconds, 1), "think": args.think})
     out = HERE / "results" / f"{args.mode}-{learner_count}-{int(time.time())}.jsonl"
     out.parent.mkdir(exist_ok=True)
     with out.open("w", encoding="utf-8") as file:

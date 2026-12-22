@@ -20,6 +20,13 @@ class FakeModel:
     opened: list[int] = field(default_factory=list)
     closed: list[int] = field(default_factory=list)
     seen: list[tuple[str, str]] = field(default_factory=list)
+    many: list[int] = field(default_factory=list)   # n of each shared request
+
+    def stream_many(self, system: str, user: str, max_tokens: int, n: int) -> "FakeManyStream":
+        """Reply i plays scripts[i]; all replies share one request."""
+        self.seen.append((system, user))
+        self.many.append(n)
+        return FakeManyStream(self, [self.scripts.get(i, Script([], finished=True)) for i in range(n)])
 
     def stream(self, system: str, user: str, max_tokens: int) -> "FakeStream":
         index = None
@@ -51,3 +58,36 @@ class FakeStream:
             await asyncio.sleep(self._script.delay_seconds)
             yield piece
         self.finished = self._script.finished
+
+
+class FakeManyStream:
+    def __init__(self, model: FakeModel, scripts: list[Script]) -> None:
+        self._model, self._scripts, self._players = model, scripts, []
+
+    async def __aenter__(self) -> "FakeManyStream":
+        for script in self._scripts:
+            if script.fail is not None:
+                raise script.fail
+        self._model.opened.append("many")
+        return self
+
+    async def __aexit__(self, *problem) -> None:
+        for player in self._players:
+            player.cancel()
+        self._model.closed.append("many")
+
+    async def choices(self):
+        queue: asyncio.Queue = asyncio.Queue()
+
+        async def play(index: int, script: Script) -> None:
+            for piece in script.pieces:
+                await asyncio.sleep(script.delay_seconds)
+                await queue.put((index, piece, False))
+            await queue.put((index, None, script.finished))
+
+        self._players = [asyncio.create_task(play(i, s)) for i, s in enumerate(self._scripts)]
+        ended = 0
+        while ended < len(self._scripts):
+            item = await queue.get()
+            ended += item[1] is None
+            yield item

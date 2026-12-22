@@ -1,0 +1,103 @@
+"""test_limits.py - the public site's crude cost control: per-minute and per-day limits, and the shared GPU-time pool."""
+
+import asyncio
+import time
+
+from web.limits import IDLE_SECONDS, WAKE_SECONDS, Limits, MemoryStore
+
+DAY = 86400
+NOON = 20000 * DAY + 12 * 3600          # a UTC noon
+
+
+class Clock:
+    def __init__(self, now: float = NOON) -> None:
+        self.now = now
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def limits(guest=(100, 100), signed_in=(100, 100), pool_minutes=1000.0, clock=None, store=None):
+    return Limits(store or MemoryStore(), guest=guest, signed_in=signed_in, pool_minutes=pool_minutes,
+                  clock=clock or Clock())
+
+
+def refuse(limit, visitor="1.2.3.4", signed_in=False, turn=True):
+    return asyncio.run(limit.refuse(visitor, signed_in, turn))
+
+
+def test_the_per_minute_limit_counts_every_request_and_frees_up_after_a_minute():
+    clock = Clock()
+    limit = limits(guest=(2, 100), clock=clock)
+    assert refuse(limit, turn=False) is None
+    clock.now += 10
+    assert refuse(limit) is None
+    clock.now += 10
+    assert refuse(limit) == ("minute", 41)            # the first request leaves the window 40 s from now
+    assert refuse(limit, visitor="5.6.7.8") is None   # another visitor is not affected
+    clock.now += 41
+    assert refuse(limit) is None
+
+
+def test_a_guest_gets_a_few_lines_a_day_and_other_requests_do_not_use_them():
+    limit = limits(guest=(100, 3))
+    for _ in range(3):
+        assert refuse(limit) is None
+    assert refuse(limit) == ("visitor_day", 12 * 3600 + 1)    # until the next UTC midnight
+    assert refuse(limit, turn=False) is None                 # saving words still works
+
+
+def test_signed_in_learners_have_their_own_larger_allowance():
+    limit = limits(guest=(100, 1), signed_in=(100, 3))
+    assert refuse(limit, "google:1", signed_in=True) is None
+    assert refuse(limit, "google:1") is None                 # a guest with the same text is someone else
+    assert refuse(limit, "google:1") == ("visitor_day", 12 * 3600 + 1)
+    for _ in range(2):
+        assert refuse(limit, "google:1", signed_in=True) is None
+    assert refuse(limit, "google:1", signed_in=True)[0] == "visitor_day"
+
+
+def test_the_pool_counts_a_wake_plus_the_idle_tail_and_extends_the_tail_while_awake():
+    clock, store = Clock(), MemoryStore()
+    limit = limits(clock=clock, store=store)
+    key = "pool-" + time.strftime("%Y-%m-%d", time.gmtime(NOON))
+    assert refuse(limit) is None                             # asleep: a cold start + the idle tail
+    assert store.data[key]["awake"] == WAKE_SECONDS + IDLE_SECONDS
+    clock.now += 100                                         # awake, the tail ends later than now + idle: no change
+    assert refuse(limit) is None
+    assert store.data[key]["awake"] == WAKE_SECONDS + IDLE_SECONDS
+    clock.now += 100                                         # 200 s after the wake: the tail now ends at 200+120 s
+    assert refuse(limit) is None
+    assert store.data[key]["awake"] == 200 + IDLE_SECONDS
+    clock.now += 1000                                        # asleep again: another full wake
+    assert refuse(limit) is None
+    assert store.data[key]["awake"] == 200 + IDLE_SECONDS + WAKE_SECONDS + IDLE_SECONDS
+
+
+def test_an_exhausted_pool_refuses_everyone_until_midnight_utc():
+    clock = Clock()
+    limit = limits(pool_minutes=2 * (WAKE_SECONDS + IDLE_SECONDS) / 60, clock=clock)
+    assert refuse(limit, "a") is None
+    clock.now += 3600
+    assert refuse(limit, "b", signed_in=True) is None
+    clock.now += 3600
+    assert refuse(limit, "c") == ("pool_day", 10 * 3600 + 1)
+    assert refuse(limit, "d", signed_in=True, turn=False)[0] == "pool_day"
+
+
+def test_everything_starts_again_at_midnight_utc():
+    clock, store = Clock(), MemoryStore()
+    limit = limits(guest=(100, 1), pool_minutes=(WAKE_SECONDS + IDLE_SECONDS) / 60, clock=clock, store=store)
+    assert refuse(limit) is None
+    assert refuse(limit)[0] == "visitor_day"
+    clock.now = (NOON // DAY + 1) * DAY + 5                  # 5 s after the next midnight
+    assert refuse(limit) is None
+    assert len(limit._today) == 1                            # yesterday's per-visitor counts are dropped
+    assert len(store.data) == 2                              # one pool per UTC day
+
+
+def test_the_pool_is_kept_in_the_store_so_a_new_container_continues_it():
+    store = MemoryStore()
+    pool = (WAKE_SECONDS + IDLE_SECONDS) / 60
+    assert refuse(limits(pool_minutes=pool, store=store)) is None
+    assert refuse(limits(pool_minutes=pool, store=store))[0] == "pool_day"   # a fresh Limits, the same store

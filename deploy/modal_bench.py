@@ -26,23 +26,26 @@ app = modal.App("scene-practice-bench")
 
 
 @app.function(image=image, secrets=[modal.Secret.from_name("scene-model-token")], cpu=4, timeout=30 * 60)
-def bench(args: str) -> tuple[str, str, str]:
+def bench(args: str, url: str) -> tuple[str, str, str]:
     """Returns (printed output, results file name, results file text)."""
-    environment = dict(os.environ, SCENE_API_URL=SERVER_URL, SCENE_API_TOKEN=os.environ["SCENE_MODEL_TOKEN"])
+    environment = dict(os.environ, SCENE_API_URL=url, SCENE_API_TOKEN=os.environ["SCENE_MODEL_TOKEN"])
     done = subprocess.run(["python", "bench/run.py", *shlex.split(args)], cwd="/repo", env=environment,
                           capture_output=True, text=True)
+    where = {k: v for k, v in os.environ.items() if k.startswith("MODAL_") and ("REGION" in k or "CLOUD" in k)}
+    printed = f"test machine: {where}\n" + done.stdout
     written = sorted(Path("/repo/bench/results").glob("*.jsonl"))
     if done.returncode != 0 or not written:
-        return done.stdout + done.stderr[-2000:], "", ""
-    return done.stdout, written[-1].name, written[-1].read_text(encoding="utf-8")
+        return printed + done.stderr[-2000:], "", ""
+    return printed, written[-1].name, written[-1].read_text(encoding="utf-8")
 
 
 @app.local_entrypoint()
-def main(args: str = "replay") -> None:
-    printed, name, text = bench.remote(args)
+def main(args: str = "replay", url: str = SERVER_URL) -> None:
+    printed, name, text = bench.remote(args, url)
     print(printed)
-    if name:
-        out = ROOT / "bench" / "results" / f"cloud-{name}"       # saved next to the code, as the proof
-        out.parent.mkdir(exist_ok=True)
-        out.write_text(text, encoding="utf-8")
-        print("saved:", out.relative_to(ROOT))
+    if not name:                                     # a failed run must not end like a finished one
+        raise SystemExit("the benchmark wrote no results: its output is above")
+    out = ROOT / "bench" / "results" / f"cloud-{name}"           # saved next to the code, as the proof
+    out.parent.mkdir(exist_ok=True)
+    out.write_text(text, encoding="utf-8")
+    print("saved:", out.relative_to(ROOT))

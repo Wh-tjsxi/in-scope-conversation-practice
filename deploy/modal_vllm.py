@@ -1,5 +1,6 @@
 """
-modal_vllm.py - the scene API and its open model in ONE Modal GPU container.
+modal_vllm.py - the scene API and its open model together in each Modal GPU container (up to SCENE_MAX_GPUS, default 2 (founder, 2026-12-22);
+learners are in a Modal Dict, so every container sees the same ones).
 
     modal secret create scene-model-token SCENE_MODEL_TOKEN=<a long random string>   # once
     modal deploy deploy/modal_vllm.py                                                # prints the public URL
@@ -7,7 +8,7 @@ modal_vllm.py - the scene API and its open model in ONE Modal GPU container.
 
     learner app --1 request per turn--> [Modal proxy] --> scene API :8001 --3 attempts, localhost--> vLLM :8000
 
-Why one container: measured, the public proxy, not the GPU, was the limit. With the 3 attempts going through it, 32
+Why API and model share a container: measured, the public proxy, not the GPU, was the limit. With the 3 attempts going through it, 32
 learners at once got almost only backup lines while vLLM sat idle (0 requests running); vLLM itself answered in 20-70 ms.
 Here only one request per turn crosses the proxy, and vLLM is reachable only inside the container.
 
@@ -27,8 +28,16 @@ from pathlib import Path
 
 import modal
 
-APP_NAME = "scene-practice-vllm"
-GPU = os.environ.get("SCENE_GPU", "L4,A10G").split(",")          # an A10G when no L4 is free
+# "" = Modal places it (today's app). "us", "eu" or "ap" pins a region (Modal bills 1.15x) and gives that region its
+# own app, its own Volume and its own learners (a Modal Dict, shared by all of that app's containers).
+REGION = os.environ.get("SCENE_REGION", "")
+SUFFIX = f"-{REGION}" if REGION else ""
+APP_NAME = "scene-practice-vllm" + SUFFIX
+LEARNERS = f"modal-dict:scene-practice-learners{SUFFIX}"   # read by scene_practice/dictionary.py:open_dictionary
+# GPU containers at most. Each awake one is billed; 1 keeps today's cost ceiling. The user picks the number.
+MAX_GPUS = int(os.environ.get("SCENE_MAX_GPUS", "2"))
+# L4 only: Modal's fallback ("A10G", billed as A10) costs 34% more and has no 8-bit math, and it changed GPUs between runs.
+GPU = os.environ.get("SCENE_GPU", "L4").split(",")
 SCALEDOWN_SECONDS = int(os.environ.get("SCENE_SCALEDOWN_SECONDS", "120"))
 QUANT = os.environ.get("SCENE_QUANT", "fp8_per_tensor")          # "" serves the 16-bit weights
 MODEL = "Qwen/Qwen3-4B-Instruct-2507"
@@ -41,17 +50,38 @@ MAX_MODEL_LEN = 8192                    # rules + the learner's words + the talk
 MAX_CONCURRENT_TURNS = 128              # requests the proxy hands this container at once; each is one turn
 CACHE_DIR = "/cache"
 ROOT = Path(__file__).resolve().parent.parent
+SAMPLE_LOAD = os.environ.get("SCENE_SAMPLE_LOAD", "0")              # "1": log CPU and GPU use each busy second
+# Settings passed to the API (scene_practice/app.py:app_from_env). Fewer tries when busy is ON by default (2 tries
+# from 40 running requests; 2026-12-22 test: backups 21% -> 5% at 32 learners); the others are off unless set.
+SWITCHES = {name: os.environ.get(name, default) for name, default in
+            (("SCENE_SAMPLE_LOAD", "0"), ("SCENE_SHARED_PROMPT", "0"), ("SCENE_BUSY_RUNNING", "40"),
+             ("SCENE_BUSY_ATTEMPTS", "2"),
+             # Admission control: 24 turns in progress, then 429. Little's law at the measured best point (32 learners):
+             # 25.7 turns/s x 0.853 s per turn = 22 in progress; 24 leaves a little room. "0" switches it off.
+             ("SCENE_MAX_TURNS", "24"))}
 
 if QUANT not in ("", "fp8_per_tensor"):
     raise SystemExit('SCENE_QUANT must be "" or "fp8_per_tensor"')
+if REGION not in ("", "us", "eu", "ap"):
+    raise SystemExit('SCENE_REGION must be "", "us", "eu" or "ap"')
+if MAX_GPUS < 1:
+    raise SystemExit("SCENE_MAX_GPUS must be 1 or more")
+# Autoscaling. Our own admission control (SCENE_MAX_TURNS) answers 429 within milliseconds once that many turns are in
+# progress, so a container never holds more than about SCENE_MAX_TURNS inputs: far below max_inputs (128), which is
+# what Modal scales on by default, so Modal would never add a container by itself. target_inputs = SCENE_MAX_TURNS
+# makes Modal add one as a container reaches the number at which we start saying "busy". Docs: "When set, Modal's
+# autoscaler will aim for this target as it provisions resources", and containers may "burst above the target up to
+# the max_inputs limit" (https://modal.com/docs/guide/concurrent-inputs). None (admission control off) keeps the default.
+TARGET_TURNS = int(SWITCHES["SCENE_MAX_TURNS"]) or None
 
-build_cache = modal.Volume.from_name("scene-practice-vllm-cache", create_if_missing=True)
+build_cache = modal.Volume.from_name("scene-practice-vllm-cache" + SUFFIX, create_if_missing=True)
 
 image = (
     # CUDA's developer image: vLLM may compile small kernels on first use.
     modal.Image.from_registry("nvidia/cuda:12.8.1-devel-ubuntu22.04", add_python="3.12")
     .entrypoint([])
-    .uv_pip_install(f"vllm=={VLLM_VERSION}")       # also brings fastapi, uvicorn, httpx and pydantic for the API
+    .uv_pip_install(f"vllm=={VLLM_VERSION}", "jieba==0.42.1")   # vllm also brings fastapi, uvicorn, httpx, pydantic
+                                                                # jieba splits Chinese lines into words
     .run_commands(f"python -c \"from huggingface_hub import snapshot_download; "
                   f"snapshot_download('{MODEL}', revision='{MODEL_REVISION}', local_dir='{MODEL_DIR}')\"")
     .env({
@@ -60,18 +90,49 @@ image = (
     })
     .add_local_python_source("scene_practice")
     .add_local_dir(ROOT / "scenes", "/app/scenes")
+    .add_local_file(ROOT / "deploy" / "load_sampler.py", "/app/load_sampler.py")
 )
 app = modal.App(APP_NAME)
 
 
-@app.function(gpu=GPU, image=image, secrets=[modal.Secret.from_name("scene-model-token")],
-              volumes={CACHE_DIR: build_cache}, scaledown_window=SCALEDOWN_SECONDS, max_containers=1,
-              timeout=24 * 60 * 60)
-@modal.concurrent(max_inputs=MAX_CONCURRENT_TURNS)
-@modal.web_server(port=API_PORT, startup_timeout=15 * 60)
-def serve() -> None:
-    """Starts vLLM, waits until it answers, then starts the API. Tokens go through the environment, never argv."""
+# SCENE_DICTIONARY goes in as an environment variable: inside the container this file is imported again without
+# SCENE_REGION, so LEARNERS must not be recomputed there.
+SECRETS = [modal.Secret.from_name("scene-model-token"), modal.Secret.from_dict({**SWITCHES, "SCENE_DICTIONARY": LEARNERS})]
+# "web": Modal's web endpoint (today's, measured). "server": Modal's newer Servers (@app.server), which skip the web
+# endpoint's queueing layer; an A/B experiment, not yet measured. Above max_concurrency a Server answers 429.
+ENTRY = os.environ.get("SCENE_ENTRY", "web")
+if ENTRY not in ("web", "server"):
+    raise SystemExit('SCENE_ENTRY must be "web" or "server"')
+
+if ENTRY == "web":
+    @app.function(gpu=GPU, image=image, secrets=SECRETS, volumes={CACHE_DIR: build_cache},
+                  scaledown_window=SCALEDOWN_SECONDS, max_containers=MAX_GPUS, timeout=24 * 60 * 60,
+                  region=REGION or None)
+    @modal.concurrent(max_inputs=MAX_CONCURRENT_TURNS, target_inputs=TARGET_TURNS)
+    @modal.web_server(port=API_PORT, startup_timeout=15 * 60)
+    def serve() -> None:
+        start_everything()
+else:
+    if REGION:
+        raise SystemExit("SCENE_ENTRY=server does not take SCENE_REGION yet: its region setting is not verified")
+
+    # unauthenticated=True: our API checks its own Bearer token, as with the web endpoint.
+    @app.server(gpu=GPU, image=image, secrets=SECRETS, volumes={CACHE_DIR: build_cache},
+                scaledown_window=SCALEDOWN_SECONDS, max_containers=MAX_GPUS, max_concurrency=MAX_CONCURRENT_TURNS,
+                target_concurrency=TARGET_TURNS,
+                port=API_PORT, startup_timeout=15 * 60, unauthenticated=True, name="serve")
+    class Serve:
+        @modal.enter()
+        def start(self) -> None:
+            start_everything()
+
+
+def start_everything() -> None:
+    """Starts vLLM, waits until it answers, then starts the API and waits for it. Tokens go through the environment,
+    never argv."""
     token = os.environ["SCENE_MODEL_TOKEN"]
+    if os.environ.get("SCENE_SAMPLE_LOAD") == "1":
+        subprocess.Popen(["python", "/app/load_sampler.py"])
     model_env = dict(os.environ, VLLM_API_KEY=token)
     command = ["vllm", "serve", MODEL_DIR, "--served-model-name", "partner", "--host", "127.0.0.1",
                "--port", str(MODEL_PORT), "--max-model-len", str(MAX_MODEL_LEN), "--enable-prefix-caching"]
@@ -81,18 +142,24 @@ def serve() -> None:
 
     # The API opens its port only once the model answers, so no request ever meets a half-started model.
     deadline = time.monotonic() + 14 * 60
+    _wait_for(f"http://127.0.0.1:{MODEL_PORT}/health", deadline, "vLLM did not start")
+
+    api_env = dict(os.environ, SCENE_MODEL_URL=f"http://127.0.0.1:{MODEL_PORT}", SCENE_API_TOKEN=token,
+                   SCENE_SCENES_DIR="/app/scenes")   # SCENE_DICTIONARY comes from SECRETS
+    subprocess.Popen(["uvicorn", "scene_practice.app:app_from_env", "--factory", "--host", "0.0.0.0",
+                      "--port", str(API_PORT), "--no-access-log"], env=api_env)
+    # A Server counts as started when this returns, so it returns only once the API answers.
+    _wait_for(f"http://127.0.0.1:{API_PORT}/health", deadline, "the API did not start")
+
+
+def _wait_for(url: str, deadline: float, failure: str) -> None:
     while True:
         try:
-            with urllib.request.urlopen(f"http://127.0.0.1:{MODEL_PORT}/health", timeout=2) as answer:
+            with urllib.request.urlopen(url, timeout=2) as answer:
                 if answer.status == 200:
-                    break
+                    return
         except OSError:
             pass
         if time.monotonic() > deadline:
-            raise RuntimeError("vLLM did not start")
+            raise RuntimeError(failure)
         time.sleep(1)
-
-    api_env = dict(os.environ, SCENE_MODEL_URL=f"http://127.0.0.1:{MODEL_PORT}", SCENE_API_TOKEN=token,
-                   SCENE_SCENES_DIR="/app/scenes", SCENE_DICTIONARY_PATH=f"{CACHE_DIR}/learners.sqlite3")
-    subprocess.Popen(["uvicorn", "scene_practice.app:app_from_env", "--factory", "--host", "0.0.0.0",
-                      "--port", str(API_PORT), "--no-access-log"], env=api_env)

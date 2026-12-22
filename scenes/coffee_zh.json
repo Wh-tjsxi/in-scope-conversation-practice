@@ -1,0 +1,30 @@
+{
+  "language": "zh",
+  "place": "在咖啡店",
+  "partner": "一位友好的咖啡师",
+  "partner_name": "小美",
+  "situation": "学习者来取点好的咖啡",
+  "max_words": 8,
+  "max_new_words": 3,
+  "max_new_percent": 25,
+  "scene_words": ["咖啡", "拿铁", "茶", "牛奶", "糖", "这是你的", "给你", "请慢用", "三十块", "欢迎", "再来",
+                  "好的", "不好意思", "我不知道", "你要", "一杯", "一点", "没问题", "谢谢", "不客气", "哦", "对",
+                  "不", "今天", "还", "吗", "呢"],
+  "facts": [{"when": "多少钱", "say": "三十块"}],
+  "goodbye_phrases": ["再见", "拜拜", "慢走", "下次见", "明天见"],
+  "handover_phrases": ["这是你的", "给你", "请慢用"],
+  "item_words": ["咖啡", "拿铁", "茶", "牛奶", "糖", "冰", "饮料"],
+  "backup_lines": {
+    "after_goodbye": ["再见！", "拜拜！", "再见，欢迎再来！"],
+    "after_question": ["不好意思，我不知道。", "好的。", "没问题！"],
+    "before_handover": ["好的！这是你的咖啡。", "好的，给你，请慢用。"],
+    "otherwise": ["好的！", "没问题！", "谢谢！"]
+  },
+  "style_examples": [
+    "Learner asks the price: 三十块。",
+    "Learner asks something you can't answer: 不好意思，我不知道。",
+    "Learner says thank you: 不客气！",
+    "Learner asks how you are: 我很好，谢谢。你呢？",
+    "Learner says goodbye: 再见，欢迎再来！"
+  ]
+}

@@ -5,3 +5,5 @@ __pycache__/
 *.egg-info/
 .pytest_cache/
 *.sqlite3
+# build downloads (web/face_src, web/mic_src)
+node_modules/

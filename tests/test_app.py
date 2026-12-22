@@ -62,6 +62,32 @@ def test_the_partner_opens_the_scene(client):
     assert body["source"] == "race"
     assert body["line"] in ("Hi! Here is your coffee.", "Okay.", "Great!")
     assert len(body["attempts"]) == 3 and body["turn_ms"] >= 0
+    assert body["api_ms"] >= body["turn_ms"]          # the API's own time contains the race
+    assert isinstance(body["server_where"], dict)
+
+
+def test_a_turn_over_the_limit_is_told_busy_at_once(tmp_path):
+    import asyncio
+
+    import httpx
+
+    model = FakeModel({i: Script(["Okay."], delay_seconds=0.2) for i in range(3)})
+    dictionary = LearnerDictionary(str(tmp_path / "learners.sqlite3"))
+    dictionary.add_learner("lin")
+    app = create_app(model, dictionary, SCENES, TOKEN, RaceSettings(hard_stop_seconds=0.5, extra_wait_seconds=0.05),
+                     max_turns=1)
+    talk = {"learner_id": "lin", "scene_id": "coffee", "conversation": []}
+
+    async def two_at_once():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test",
+                                     headers={"Authorization": f"Bearer {TOKEN}"}) as http:
+            return await asyncio.gather(http.post("/talk", json=talk), http.post("/talk", json=talk))
+
+    answers = asyncio.run(two_at_once())
+    dictionary.close()
+    assert sorted(a.status_code for a in answers) == [200, 429]
+    busy = next(a for a in answers if a.status_code == 429)
+    assert busy.headers["retry-after"] == "1"
 
 
 def test_unknown_learner_and_scene_are_404(client):
