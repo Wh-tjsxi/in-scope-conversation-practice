@@ -115,3 +115,6 @@ At the new numbers: 192 real-pace learners on one $0.85/h L4 ≈ $0.0044 per lea
 
 `results/*.jsonl` (in the repo: `bench/results/capacity/`): every run, first line = summary (`applied_settings` =
 what /test-settings set). `all-runs-table.txt`: one row per run. `scope-audit.json`. `naturalness-sample.md`.
+
+---
+Raw files in this folder are gzip-compressed (`*.json.gz`, `*.jsonl.gz`; 37 MB -> 2.3 MB). Read one with `gzip -dc <file>.gz`.
