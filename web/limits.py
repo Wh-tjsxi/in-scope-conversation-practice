@@ -20,6 +20,12 @@ from typing import Any, Callable, Protocol
 
 IDLE_SECONDS = 120          # the GPU stays awake this long after the last request (SCALEDOWN_SECONDS)
 WAKE_SECONDS = 121          # a measured cold start (docs/RESULTS.md)
+# The partner's voice runs on its own GPU (deploy/modal_tts.py), with its own wake and idle tail. Both are L4s billed
+# the same per second, so they share ONE daily budget: "awake" in the pool is the sum of both GPUs' estimated awake
+# time; each GPU keeps its own "awake until" ("until" for the scene GPU, "until_voice" for the voice GPU).
+VOICE_IDLE_SECONDS = 120    # deploy/modal_tts.py SCALEDOWN_SECONDS
+VOICE_WAKE_SECONDS = 275    # measured 2026-12-21: 274 s from request to first audio byte on a sleeping voice GPU (start + warm-up)
+GPUS = {"scene": ("until", WAKE_SECONDS, IDLE_SECONDS), "voice": ("until_voice", VOICE_WAKE_SECONDS, VOICE_IDLE_SECONDS)}
 
 
 class Store(Protocol):
@@ -65,9 +71,11 @@ class Limits:
     def _day(self, now: float) -> str:
         return time.strftime("%Y-%m-%d", time.gmtime(now))
 
-    async def refuse(self, visitor: str, signed_in: bool = False, turn: bool = True) -> tuple[str, int] | None:
+    async def refuse(self, visitor: str, signed_in: bool = False, turn: bool = True,
+                     gpu: str = "scene") -> tuple[str, int] | None:
         """None to let the request through (and count it); else (reason, seconds to wait). turn=False (a request that
-        is not a partner line, e.g. saving words): counts per minute and toward the pool, not toward the day's turns."""
+        is not a partner line, e.g. saving words): counts per minute and toward the pool, not toward the day's turns.
+        gpu: which GPU the request wakes or keeps awake ("scene" or "voice"); both draw on the same pool."""
         now = self.clock()
         day = self._day(now)
         if any(key[0] != day for key in self._today):  # a new UTC day: forget yesterday's counts
@@ -85,12 +93,14 @@ class Limits:
             pool = await self.store.get(f"pool-{day}") or {"awake": 0.0, "until": 0.0}
             if pool["awake"] >= self.pool_seconds:
                 return "pool_day", _to_midnight(now)
-            if now >= pool["until"]:                   # the GPU is asleep: this request wakes it
-                pool = {"awake": pool["awake"] + WAKE_SECONDS + IDLE_SECONDS,
-                        "until": now + WAKE_SECONDS + IDLE_SECONDS}
+            field, wake, idle = GPUS[gpu]
+            until = pool.get(field, 0.0)
+            if now >= until:                           # this GPU is asleep: this request wakes it
+                added, until = wake + idle, now + wake + idle
             else:                                      # awake: the idle tail moves on
-                end = now + IDLE_SECONDS
-                pool = {"awake": pool["awake"] + max(0.0, end - pool["until"]), "until": max(end, pool["until"])}
+                end = now + idle
+                added, until = max(0.0, end - until), max(end, until)
+            pool = {**pool, "awake": pool["awake"] + added, field: until}
             await self.store.put(f"pool-{day}", pool)
         recent.append(now)
         if turn:

@@ -52,6 +52,28 @@ const SPEECH_STUB = `(() => {
   if (!window.SpeechSynthesisUtterance) window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
 })();`;
 
+// Headless Chrome plays Web Audio into nothing: record every buffer the page schedules (samples, when it is to play,
+// the wall clock then) to check the stream, and to lay that exact audio back onto the video. Also the face's state.
+const AUDIO_TAP = `(() => {
+  window.__played = []; window.__faceStates = [];
+  const start = AudioBufferSourceNode.prototype.start;
+  AudioBufferSourceNode.prototype.start = function (when, ...rest) {
+    const b = this.buffer, ctx = this.context;
+    if (b && b.length > 1) {
+      const d = b.getChannelData(0), pcm = new Array(d.length);
+      for (let i = 0; i < d.length; i++) pcm[i] = Math.round(Math.max(-1, Math.min(1, d[i])) * 32767);
+      window.__played.push({ when: when || ctx.currentTime, now: ctx.currentTime, wall: Date.now(), rate: b.sampleRate,
+                             duration: b.duration, pcm });
+    }
+    return start.call(this, when, ...rest);
+  };
+  document.addEventListener("DOMContentLoaded", () => {
+    const s = document.getElementById("faceStage");
+    if (s) new MutationObserver(() => window.__faceStates.push({ state: s.dataset.state, wall: Date.now() }))
+      .observe(s, { attributes: true, attributeFilter: ["data-state"] });
+  });
+})();`;
+
 async function caption(page, text, kind) {
   await page.evaluate(([t, k]) => window.__cap && window.__cap(t, k), [text, kind]).catch(() => {});
 }
@@ -255,12 +277,12 @@ async function conversation(browser, cfg) {
   await finish(sc);
 }
 
-async function quickStart(sc, base, learner, words) {
+async function quickStart(sc, base, learner, words, option = "中文 → English（我在学英语）") {
   sc.learner = learner;
   await sc.page.goto(base);
   await caption(sc.page, sc.title);
   await sleep(1500);
-  await pickPair(sc, "中文 → English（我在学英语）");
+  await pickPair(sc, option);
   await signIn(sc, learner);
   if (words) await addWords(sc, words);
   await sc.page.click("#toPractice");
@@ -317,6 +339,9 @@ async function dailyLimit(browser) {
 async function speech(browser) {
   const sc = await scenario(browser, "5-speech", "Scenario 5: read aloud on -> speechSynthesis.speak gets the line",
                             SPEECH_STUB);
+  // The open-model voice is tested in scenarios 7-8; here /api/speak is "not here", so the browser voice speaks.
+  await sc.page.route("**/api/speak", (route) => route.fulfill({ status: 404, contentType: "application/json",
+                                                                 body: JSON.stringify({ detail: "no voice server here" }) }));
   await quickStart(sc, LOCAL, `e2e-${STAMP}-ux`);
   await caption(sc.page, "Tick \"read aloud\", then start the scene");
   await sc.page.check("#speak");
@@ -326,6 +351,111 @@ async function speech(browser) {
   const want = turns.map((t) => ({ text: t.data.line, lang: "en-US" }));
   await check(sc, "speak() called with each partner line, English voice", JSON.stringify(spoken) === JSON.stringify(want),
               { spoken, expected: want });
+  await finish(sc);
+}
+
+// Scenario 7: the partner's lines in the open-model voice (real scene GPU + real voice GPU). Checks per line: the page
+// asked /api/speak for that line, the sound came from it (not the browser voice), its chunks were scheduled back to
+// back, how soon the sound started after the line arrived, and that the face's mouth opened with the sound. The audio
+// the page played is saved as a WAV and laid onto the video (<name>-with-audio.mp4).
+async function voice(browser, cfg) {
+  const sc = await scenario(browser, cfg.name, cfg.title, SPEECH_STUB + AUDIO_TAP);
+  const speaks = [];
+  sc.page.on("request", (r) => { if (r.url().endsWith("/api/speak")) speaks.push({ body: r.postDataJSON(), at: Date.now() }); });
+  sc.page.on("response", (r) => { if (r.url().endsWith("/api/talk") && r.status() === 200) sc.lineAt = Date.now(); });
+  await quickStart(sc, LOCAL, `e2e-${STAMP}-${cfg.suffix}`, cfg.words, cfg.option);
+  await check(sc, "\"read aloud\" is on by default", await sc.page.isChecked("#speak"), {});
+  const acts = [() => sc.page.click("#start"), ...cfg.lines.map((text) => () => say(sc, text))];
+  for (const [i, act] of acts.entries()) {
+    const before = await sc.page.evaluate(() => window.__played.length);
+    await caption(sc.page, `Line ${i + 1}: the partner answers, read aloud by the open-model voice`);
+    const turn = await partnerLine(sc, act, false);
+    await sc.page.waitForFunction((n) => window.__played.length > n, before, { timeout: 10_000 }).catch(() => {});
+    const played = await sc.page.evaluate((n) => window.__played.slice(n).map((p) => ({ ...p, pcm: undefined })), before);
+    const lastEnd = played.length ? Math.max(...played.map((p) => p.wall + (p.when - p.now + p.duration) * 1000)) : 0;
+    await sleep(Math.max(0, lastEnd - Date.now()) + 1500);       // let the whole line play (on the video too)
+    const all = await sc.page.evaluate((n) => window.__played.slice(n).map((p) => ({ ...p, pcm: undefined })), before);
+    const spoken = await sc.page.evaluate(() => window.__spoken.map((s) => s.text));
+    const asked = speaks.filter((s) => s.body.text === turn.data.line);
+    await check(sc, `line ${i + 1}: /api/speak asked for the partner's line in ${cfg.language}`,
+                asked.length === 1 && asked[0].body.language === cfg.language, { line: turn.data.line, requests: asked.map((s) => s.body) });
+    const firstWall = all.length ? Math.min(...all.map((p) => p.wall + (p.when - p.now) * 1000)) : null;
+    await check(sc, `line ${i + 1}: heard in the open-model voice, not the browser's`, all.length > 0 && !spoken.includes(turn.data.line),
+                { chunks: all.length, audio_s: +all.reduce((a, p) => a + p.duration, 0).toFixed(2), browser_voice_said: spoken });
+    let gaps = 0;
+    const sorted = [...all].sort((a, b) => a.when - b.when);
+    for (let k = 1; k < sorted.length; k++) if (sorted[k].when - (sorted[k - 1].when + sorted[k - 1].duration) > 0.005) gaps++;
+    await check(sc, `line ${i + 1}: audio chunks play back to back (no gaps)`, all.length > 0 && gaps === 0,
+                { chunks: sorted.length, gaps });
+    const soundMs = firstWall && sc.lineAt ? Math.round(firstWall - sc.lineAt) : null;
+    await check(sc, `line ${i + 1}: sound starts within 3 s of the line arriving (guard; bench p90 2.3 s)`, soundMs !== null && soundMs < 3000,
+                { line_arrived_to_sound_ms: soundMs });
+    const states = await sc.page.evaluate(() => window.__faceStates);
+    const opened = states.filter((s) => s.state === "speaking" && firstWall && Math.abs(s.wall - firstWall) < 400);
+    const faceOn = await sc.page.evaluate(() => !!window.partnerFace);
+    await check(sc, `line ${i + 1}: the face starts speaking with the sound`, faceOn ? opened.length > 0 : "NOT EXERCISED",
+                { face_running: faceOn, speaking_at_ms_from_sound: opened.map((s) => Math.round(s.wall - firstWall)) });
+  }
+  // The exact audio the page scheduled, placed on the video's clock.
+  const played = await sc.page.evaluate(() => window.__played);
+  await finish(sc);
+  if (played.length) {
+    const rate = played[0].rate, at = (p) => p.wall + (p.when - p.now) * 1000 - sc.t0;
+    const length = Math.ceil(Math.max(...played.map((p) => at(p) / 1000 + p.duration)) * rate) + rate;
+    const pcm = Buffer.alloc(length * 2);
+    for (const p of played) {
+      const offset = Math.round(at(p) / 1000 * rate);
+      p.pcm.forEach((v, k) => { if (offset + k >= 0 && offset + k < length) pcm.writeInt16LE(v, (offset + k) * 2); });
+    }
+    const header = Buffer.alloc(44);
+    header.write("RIFF", 0); header.writeUInt32LE(36 + pcm.length, 4); header.write("WAVEfmt ", 8);
+    header.writeUInt32LE(16, 16); header.writeUInt16LE(1, 20); header.writeUInt16LE(1, 22); header.writeUInt32LE(rate, 24);
+    header.writeUInt32LE(rate * 2, 28); header.writeUInt16LE(2, 32); header.writeUInt16LE(16, 34);
+    header.write("data", 36); header.writeUInt32LE(pcm.length, 40);
+    const wav = path.join(OUT, `${sc.name}-played.wav`);
+    fs.writeFileSync(wav, Buffer.concat([header, pcm]));
+    try {
+      execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(OUT, `${sc.name}.mp4`), "-i", wav,
+                              "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
+                              path.join(OUT, `${sc.name}-with-audio.mp4`)]);
+      log(`video with the played audio: ${path.join(OUT, `${sc.name}-with-audio.mp4`)}`);
+    } catch (e) { log(`played audio: ${wav} (not muxed: ${e.message})`); }
+  }
+}
+
+// Scenario 8: the voice is refused (429) or slow (no sound within 1.5 s): the browser's voice says the line at once,
+// and on "slow" the /api/speak request is left to finish (it wakes the voice GPU), its late audio not played.
+async function voiceFallback(browser, cfg) {
+  const sc = await scenario(browser, cfg.name, cfg.title, SPEECH_STUB + AUDIO_TAP);
+  const line = "Hi! What would you like to drink?";
+  await sc.page.route("**/api/talk", (route) => route.fulfill({ status: 200, contentType: "application/json",
+    body: JSON.stringify({ line, source: "race", new_words: [], turn_ms: 0, attempts: [] }) }));
+  let finished = 0;
+  await sc.page.route("**/api/speak", async (route) => {
+    if (cfg.kind === "refused") {
+      return route.fulfill({ status: 429, headers: { "Retry-After": "40" }, contentType: "application/json",
+                             body: JSON.stringify({ detail: "Too many requests in a minute", limit: "minute" }) });
+    }
+    await sleep(4000);                                      // a waking GPU: the first audio comes late
+    finished++;
+    return route.fulfill({ status: 200, headers: { "x-audio-sample-rate": "24000" }, contentType: "audio/pcm",
+                           body: Buffer.alloc(48000) });
+  });
+  await quickStart(sc, LOCAL, `e2e-${STAMP}-${cfg.suffix}`);
+  await caption(sc.page, cfg.title);
+  const shown = Date.now();
+  await partnerLine(sc, () => sc.page.click("#start"), false);
+  await sc.page.waitForFunction((t) => window.__spoken.some((s) => s.text === t), line, { timeout: 5000 }).catch(() => {});
+  const spokenAt = Date.now();
+  const spoken = await sc.page.evaluate(() => window.__spoken);
+  await check(sc, `the browser's voice says the line instead (${cfg.kind})`, spoken.some((s) => s.text === line),
+              { spoken, ms_after_line_shown: spokenAt - shown });
+  if (cfg.kind === "slow") {
+    await sleep(4000);
+    const played = await sc.page.evaluate(() => window.__played.length);
+    await check(sc, "the slow request still finished (it is the GPU wake-up), its late audio not played",
+                finished === 1 && played === 0, { speak_requests_finished: finished, buffers_played: played });
+  }
   await finish(sc);
 }
 
@@ -466,6 +596,17 @@ const SCENARIOS = {
     words: "hello\nhi\nthank you\nhow much is it\nI want a latte please\nbye", lines: ["Hi!", "I want a latte, please.",
     "How much is it?", "Thank you!"], extra: ["Okay.", "Some milk, please."], goodbye: "Bye!" }),
   "3-busy": busy, "4-limit": dailyLimit, "5-speech": speech, "6-zh-word": chineseMark, "C-login": loginMenu, "B-public": publicGuest,
+  "7-voice-en": (b) => voice(b, { name: "7-voice-en", suffix: "ven", language: "en",
+    title: "Scenario 7: the partner speaks English in the open-model voice (real scene GPU + voice GPU)",
+    option: "中文 → English（我在学英语）", words: "hello\nhi\nthank you\nhow much is it\nI want a latte please\nbye",
+    lines: ["I want a latte, please."] }),
+  "7-voice-zh": (b) => voice(b, { name: "7-voice-zh", suffix: "vzh", language: "zh",
+    title: "Scenario 7b: the partner speaks Chinese in the open-model voice (real scene GPU + voice GPU)",
+    option: "English → 中文 (learning Chinese)", words: "你好\n谢谢\n我要一杯拿铁\n多少钱\n再见", lines: ["我要一杯拿铁。"] }),
+  "8-voice-refused": (b) => voiceFallback(b, { name: "8-voice-refused", suffix: "vref", kind: "refused",
+    title: "Scenario 8: /api/speak refused (429): the browser's voice speaks the line" }),
+  "8-voice-slow": (b) => voiceFallback(b, { name: "8-voice-slow", suffix: "vslow", kind: "slow",
+    title: "Scenario 8b: the voice GPU is waking (no sound in 1.5 s): the browser's voice speaks the line" }),
 };
 
 (async () => {

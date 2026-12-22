@@ -219,6 +219,8 @@ form.say{display:flex;gap:var(--s2);padding:var(--s3);border-top:1px solid var(-
 form.say input{border-radius:999px;padding-left:16px}
 form.say .btn{border-radius:999px;padding:11px 18px}
 form.say .btn svg{width:16px;height:16px}
+form.say .btn.mic{padding:11px 14px;gap:6px;font-variant-numeric:tabular-nums}
+form.say .btn.mic.on{background:var(--accent);color:#fff;border-color:var(--accent)}
 .chat .msg{margin:0;padding:0 var(--s4) var(--s2);min-height:0}
 .chat .msg:empty{display:none}
 
@@ -342,7 +344,7 @@ form.say .btn svg{width:16px;height:16px}
     </div>
     <div class="stage-bar">
       <button class="btn" id="start" data-t="startScene">Start the scene</button>
-      <label class="switch"><input type="checkbox" id="speak"> <span data-t="readAloud">read Mia's lines aloud</span></label>
+      <label class="switch"><input type="checkbox" id="speak" checked> <span data-t="readAloud">read Mia's lines aloud</span></label>
       <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word · tap ＋ to save it</span></p>
     </div>
   </div>
@@ -350,6 +352,7 @@ form.say .btn svg{width:16px;height:16px}
     <div class="log" id="log" aria-live="polite" data-empty=""></div>
     <form class="say" id="sayForm">
       <input id="line" type="text" maxlength="300" autocomplete="off" placeholder="Type what you say to Mia…" disabled>
+      <button class="btn quiet mic" id="mic" type="button" hidden disabled><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="1.5" width="5" height="8.5" rx="2.5" fill="currentColor"/><path d="M3 7.5a5 5 0 0 0 10 0M8 12.5v2.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span id="micLabel"></span></button>
       <button class="btn" id="send" disabled><span data-t="say">Say</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </form>
     <p class="msg" id="practiceMsg"></p>
@@ -357,6 +360,7 @@ form.say .btn svg{width:16px;height:16px}
 </section>
 </main>
 
+<script src="/voice/voice.js"></script>
 <script>
 "use strict";
 const MAX_TURNS = 40;
@@ -408,7 +412,15 @@ const TEXT = {
     waking: "Waking the practice server… the GPU sleeps when nobody practises, so the first line can take about 2 minutes.",
     sceneEnd: "That's the end of this scene. Press Start the scene to go again.", practising: "Practising as {name}",
     switch: "Switch", place: "At the coffee shop", preview: "Preview", known: "known", newTag: "new",
-    yourWords: "Your words", emptyLog: "Your conversation shows up here."},
+    yourWords: "Your words", emptyLog: "Your conversation shows up here.",
+    micTitle: "Speak instead of typing (your voice stays on this device)",
+    micLoading: "Getting speech recognition ready (one-time download, {mb} MB)… {pct}%",
+    micListening: "Listening… tap the mic again when you're done (up to 15 s).",
+    micHeard: "Check the text, fix it if needed, then press Say.", micNothing: "Didn't catch that. Try again, a little closer to the mic.",
+    micDenied: "The microphone is blocked. Allow it in your browser's site settings, or keep typing.",
+    micNoMic: "No microphone found. You can keep typing.",
+    micFail: "Speech recognition could not start on this device. You can keep typing.",
+    micUnsupported: "This browser can't do speech recognition here. You can keep typing."},
   zh: {step1: "登录", step2: "我的单词", step3: "练习", welcome: "用英语点一杯咖啡",
     serverBusy: "现在练习的人很多，请稍等…",
     signinHint: "对话伙伴只用你认识的词和你说话。",
@@ -430,7 +442,15 @@ const TEXT = {
     addTitle: "加入我的单词", addFail: "添加失败：", wrong: "出错了：",
     waking: "正在唤醒练习服务器……没人练习时 GPU 会休眠，第一句可能需要约 2 分钟。",
     sceneEnd: "这个场景结束了。点击“开始场景”再来一次。", practising: "练习者：{name}", switch: "切换",
-    place: "在咖啡店", preview: "示例", known: "认识", newTag: "生词", yourWords: "你的单词", emptyLog: "对话会显示在这里。"},
+    place: "在咖啡店", preview: "示例", known: "认识", newTag: "生词", yourWords: "你的单词", emptyLog: "对话会显示在这里。",
+    micTitle: "用说的代替打字（声音只留在这台设备上）",
+    micLoading: "正在准备语音识别（只需下载一次，{mb} MB）… {pct}%",
+    micListening: "正在听… 说完再点一下麦克风（最长 15 秒）。",
+    micHeard: "检查一下文字，需要的话改一改，再点“说”。", micNothing: "没听清楚。靠近麦克风再试一次。",
+    micDenied: "麦克风被禁止了。请在浏览器的网站设置里允许，或者继续打字。",
+    micNoMic: "没有找到麦克风。你可以继续打字。",
+    micFail: "这台设备无法启动语音识别。你可以继续打字。",
+    micUnsupported: "这个浏览器在这里不支持语音识别。你可以继续打字。"},
 };
 function t(key, values = {}) {
   let text = TEXT[PAIRS[pair].ui][key];
@@ -711,15 +731,28 @@ function face(how, ...args) {
   try { if (window.partnerFace) window.partnerFace[how](...args); } catch (e) { console.warn("face:", e); }
 }
 
-function miaSays(text, newWords) {
+// Read aloud: the partner's open-model voice (/api/speak, played by /voice/voice.js); if it is refused, fails, or sends
+// no sound within 1.5 s (its GPU wakes slowly; that request keeps waking it), the browser's own voice says the line.
+let lineNo = 0;
+async function miaSays(text, newWords) {
   const bubble = $("bubble");
   bubble.classList.remove("waiting"); bubble.replaceChildren(markedLine(text, newWords));
   $("mia").classList.add("talking");
   const quiet = () => $("mia").classList.remove("talking");
+  const n = ++lineNo;
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  if ($("speak").checked && window.SceneVoice) {
+    const voiced = SceneVoice.utterance();      // its "start"/"end" follow the real audio, for the face's mouth
+    const result = await SceneVoice.say(text, PAIRS[pair].voice.slice(0, 2), {
+      onStart: () => { face("speak", text, voiced); voiced.dispatchEvent(new Event("start")); },
+      onEnd: () => { voiced.dispatchEvent(new Event("end")); quiet(); },
+    }).catch(() => ({ok: false}));
+    if (result.ok || n !== lineNo) return;
+  } else if (window.SceneVoice) SceneVoice.stop();
   if ($("speak").checked && "speechSynthesis" in window) {
     const say = new SpeechSynthesisUtterance(text); say.lang = PAIRS[pair].voice; say.rate = 0.9; say.onend = quiet;
     face("speak", text, say);
-    speechSynthesis.cancel(); speechSynthesis.speak(say);
+    speechSynthesis.speak(say);
   } else { setTimeout(quiet, Math.min(3000, 250 + text.length * 45)); face("speak", text, null); }
 }
 
@@ -894,6 +927,52 @@ try {
   window.partnerFace = await startPartnerFace(document.getElementById("faceStage"),
     {root: "/art/companions", face: "girl", background: "/art/stage/backgrounds/coffee_shop.webp"});
 } catch (problem) { console.info("partner face off:", problem && problem.message); }
+</script>
+<script type="module">
+// The learner's microphone (source: web/mic_src/entry.ts): speech becomes text INSIDE the browser (Whisper, open model),
+// no audio is uploaded. Tap to start, tap again to stop (15 s at most); the text goes into the box to check, never sent
+// by itself. The model downloads on the first tap only. Any failure explains itself; typing always keeps working.
+const btn = document.getElementById("mic"), line = document.getElementById("line"), note = document.getElementById("practiceMsg");
+try {
+  const {createMic, micUnsupported} = await import("/mic/mic.js");
+  const unsupported = micUnsupported();
+  let busy = false;
+  const label = (text) => { document.getElementById("micLabel").textContent = text; };
+  const sync = () => { btn.title = t("micTitle"); btn.setAttribute("aria-label", btn.title); if (!busy) btn.disabled = line.disabled; };
+  new MutationObserver(sync).observe(line, {attributes: true, attributeFilter: ["disabled"]});
+  new MutationObserver(sync).observe(document.documentElement, {attributes: true, attributeFilter: ["lang"]});
+  const mic = createMic((s) => {
+    if (s.kind === "loading" && s.total) {
+      const pct = Math.floor(100 * s.loaded / s.total);
+      if (busy && !mic.recording) { label(pct + "%"); note.textContent = t("micLoading", {mb: Math.round(s.total / 1e6), pct}); }
+    } else if (s.kind === "recording") {
+      btn.classList.add("on"); label(Math.ceil(15 - s.seconds) + "s");
+    } else if (s.kind === "transcribing") {
+      btn.classList.remove("on"); label("…");
+    }
+  });
+  btn.addEventListener("click", async () => {
+    if (unsupported) { note.textContent = t("micUnsupported"); return; }
+    if (mic.recording) { mic.stop(); return; }
+    if (busy) return;
+    busy = true; note.textContent = t("micListening");
+    try {
+      const text = await mic.listen(PAIRS[pair].voice.startsWith("zh") ? "chinese" : "english");
+      if (text) {
+        const joiner = !line.value || PAIRS[pair].voice.startsWith("zh") ? "" : " ";
+        line.value = (line.value.trim() + joiner + text).slice(0, line.maxLength);
+        note.textContent = t("micHeard");
+        line.focus();
+      } else note.textContent = t("micNothing");
+    } catch (e) {
+      note.textContent = t({denied: "micDenied", nomic: "micNoMic"}[e.message] || "micFail");
+      console.info("mic:", e.message, e.detail || "");
+    } finally {
+      busy = false; btn.classList.remove("on"); label(""); sync();
+    }
+  });
+  btn.hidden = false; sync();
+} catch (problem) { console.info("mic off:", problem && problem.message); }
 </script>
 </body>
 </html>

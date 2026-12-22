@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>On-device mic test</title>
+<style>
+  body{font:16px/1.5 system-ui,sans-serif;max-width:640px;margin:24px auto;padding:0 16px}
+  button{font:inherit;padding:8px 16px;border-radius:10px;border:1px solid #888;background:#fff;cursor:pointer}
+  #out{white-space:pre-wrap;background:#f4f4f4;padding:10px;border-radius:8px;min-height:3em}
+</style>
+</head>
+<body>
+<h1>On-device mic test</h1>
+<p>Speech becomes text in this browser; no audio is uploaded. Query: <code>?model=&amp;dtype=&amp;device=webgpu|wasm&amp;lang=english|chinese</code></p>
+<p><button id="mic">🎤 Tap to speak</button> <span id="st">idle</span></p>
+<p><input id="line" style="width:100%;font:inherit;padding:8px" placeholder="transcript appears here"></p>
+<div id="out"></div>
+<script type="module">
+  import { createMic, micUnsupported, to16k } from "./mic.js";
+  const q = new URLSearchParams(location.search);
+  const opt = {};
+  if (q.get("model")) opt.model = q.get("model");
+  if (q.get("dtype")) opt.dtype = JSON.parse(q.get("dtype"));
+  if (q.get("device")) opt.device = q.get("device");
+  const lang = q.get("lang") || "english";
+  const st = document.getElementById("st"), out = document.getElementById("out"), btn = document.getElementById("mic");
+  const log = (s) => { out.textContent += s + "\n"; };
+  window.statusLog = [];
+  const mic = createMic((s) => {
+    window.statusLog.push({ t: performance.now(), ...s });
+    st.textContent = s.kind === "loading" ? `downloading speech model ${(s.loaded / 1e6).toFixed(1)} / ${(s.total / 1e6).toFixed(1)} MB`
+      : s.kind === "recording" ? `recording ${s.seconds.toFixed(1)} s (tap to stop)` : s.kind;
+  }, opt);
+  window.mic = mic;
+  log("unsupported: " + micUnsupported());
+  btn.onclick = async () => {
+    if (mic.recording) { mic.stop(); return; }
+    try {
+      const text = await mic.listen(lang);
+      document.getElementById("line").value = text;
+      log("heard: " + JSON.stringify(text));
+    } catch (e) { log("error: " + e.message + " " + (e.detail || "")); }
+  };
+  // For the benchmark: decode files in the page (no microphone) and transcribe them.
+  window.loadModel = async () => mic.load();
+  window.bench = async (clips) => {
+    const ctx = new AudioContext();
+    const rows = [];
+    for (const c of clips) {
+      const buf = await ctx.decodeAudioData(await (await fetch(c.url)).arrayBuffer());
+      const audio = await to16k(buf);
+      const r = await mic.transcribe(audio, c.lang);
+      rows.push({ id: c.id, audio_s: audio.length / 16000, ms: r.ms, text: r.text });
+      log(`${c.id} ${(r.ms).toFixed(0)} ms ${r.text}`);
+    }
+    return rows;
+  };
+  window.cacheBytes = async () => {
+    let total = 0; const files = [];
+    for (const key of await caches.keys()) {
+      const c = await caches.open(key);
+      for (const req of await c.keys()) {
+        const b = await (await c.match(req)).blob();
+        total += b.size; files.push({ url: req.url, bytes: b.size });
+      }
+    }
+    return { total, files };
+  };
+</script>
+</body>
+</html>

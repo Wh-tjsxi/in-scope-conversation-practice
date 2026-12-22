@@ -1,0 +1,418 @@
+{
+ "price_l4_per_s": 0.000206,
+ "eval_file": "tts-eval-20261221-225522.jsonl",
+ "by": {
+  "chatterbox/en": {
+   "n": 40,
+   "err_metric": "WER",
+   "err_mean": 0.411,
+   "lines_with_any_error": 17,
+   "worst5": [
+    {
+     "id": "en22",
+     "text": "Thank you!",
+     "asr": "Thank you. Many unambitious that the porce is hard or fore-minist.",
+     "err": 5.0
+    },
+    {
+     "id": "en05",
+     "text": "Hi, how much is it?",
+     "asr": "Hi, how much is it? Hi, so why is Juke away? I just said all is that.",
+     "err": 2.4
+    },
+    {
+     "id": "en25",
+     "text": "Yes, sure. Here's your small tea.",
+     "asr": "Yes, sure. Here's your small t. Here's a come me high, uh, s. Tower? Uh.",
+     "err": 1.667
+    },
+    {
+     "id": "en27",
+     "text": "Sure, here you go.",
+     "asr": "Sure, here you go. Hattu-tunan, you can't say.",
+     "err": 1.25
+    },
+    {
+     "id": "en03",
+     "text": "Take care!",
+     "asr": "Take care. Take care.",
+     "err": 1.0
+    }
+   ],
+   "utmosv2_mean": 3.035,
+   "utmosv2_sd": 0.495,
+   "utmosv2_min": 1.408,
+   "streaming": false,
+   "first_audio_ms_p50": null,
+   "first_audio_ms_p90": null,
+   "total_ms_p50": 3274.832,
+   "total_ms_p90": 5239.213,
+   "audio_s_mean": 2.921,
+   "rtf": 1.269,
+   "usd_per_1000_lines_one_at_a_time": 0.764
+  },
+  "chatterbox/zh": {
+   "n": 40,
+   "err_metric": "CER",
+   "err_mean": 0.535,
+   "lines_with_any_error": 9,
+   "worst5": [
+    {
+     "id": "zh16",
+     "text": "给你，请慢用。",
+     "asr": "给 你 请 八 用 中 他 神 底 堪 于 爱 贪 恋 世 家 二 二 二 二 赛 有 小 数 点 三 尺 二 一 十 二 二 张 四 禅 操 饭 提 一 肘 死",
+     "err": 7.4
+    },
+    {
+     "id": "zh26",
+     "text": "哦，好的，没问题。",
+     "asr": "哦 好 的 没 问 题 一 一 家 窄 那 何 得 投 犊 子 二 百 四 百 塞 北 家 寨 现 在 没 有 年 代 一 家 寨 那 嗯",
+     "err": 4.833
+    },
+    {
+     "id": "zh15",
+     "text": "这是你的茶。",
+     "asr": "这 是 你 的 茶 幺 五 十 美 德 茶 随 殿 开 守 和 福 的 义 三 将 周 镇 四",
+     "err": 3.8
+    },
+    {
+     "id": "zh32",
+     "text": "这是你的冰咖啡。",
+     "asr": "这 是 你 的 冰 咖 啡 是 写 他 州 的 借 大 诚 恳 魅 力",
+     "err": 1.571
+    },
+    {
+     "id": "zh24",
+     "text": "三十块，谢谢。",
+     "asr": "三 十 块 谢 谢 是 吧 三 十 块 谢 谢",
+     "err": 1.4
+    }
+   ],
+   "utmosv2_mean": 2.688,
+   "utmosv2_sd": 0.479,
+   "utmosv2_min": 1.696,
+   "streaming": false,
+   "first_audio_ms_p50": null,
+   "first_audio_ms_p90": null,
+   "total_ms_p50": 4064.302,
+   "total_ms_p90": 21614.791,
+   "audio_s_mean": 5.69,
+   "rtf": 1.246,
+   "usd_per_1000_lines_one_at_a_time": 1.461
+  },
+  "macos/en": {
+   "n": 40,
+   "err_metric": "WER",
+   "err_mean": 0.003,
+   "lines_with_any_error": 1,
+   "worst5": [
+    {
+     "id": "en38",
+     "text": "Oh, large tea, sure. Here you are. Enjoy!",
+     "asr": "Oh, large T, sure, here you are, enjoy.",
+     "err": 0.125
+    },
+    {
+     "id": "en01",
+     "text": "Hello! Here's your coffee. Enjoy!",
+     "asr": "Hello, here's your coffee, enjoy.",
+     "err": 0.0
+    },
+    {
+     "id": "en02",
+     "text": "Oh, your coffee is here. Enjoy!",
+     "asr": "Oh, your coffee is here. Enjoy.",
+     "err": 0.0
+    },
+    {
+     "id": "en03",
+     "text": "Take care!",
+     "asr": "Take care.",
+     "err": 0.0
+    },
+    {
+     "id": "en04",
+     "text": "My name is Mia.",
+     "asr": "My name is Mia.",
+     "err": 0.0
+    }
+   ],
+   "utmosv2_mean": 2.328,
+   "utmosv2_sd": 0.286,
+   "utmosv2_min": 1.717
+  },
+  "macos/zh": {
+   "n": 40,
+   "err_metric": "CER",
+   "err_mean": 0.008,
+   "lines_with_any_error": 2,
+   "worst5": [
+    {
+     "id": "zh29",
+     "text": "今天还要茶吗？",
+     "asr": "今 天 还 要 查 吗",
+     "err": 0.167
+    },
+    {
+     "id": "zh37",
+     "text": "哦，对，这是你的。",
+     "asr": "错 对 这 是 你 的",
+     "err": 0.167
+    },
+    {
+     "id": "zh01",
+     "text": "再见！",
+     "asr": "再 见",
+     "err": 0.0
+    },
+    {
+     "id": "zh02",
+     "text": "拜拜！",
+     "asr": "拜 拜",
+     "err": 0.0
+    },
+    {
+     "id": "zh03",
+     "text": "再见，欢迎再来！",
+     "asr": "再 见 欢 迎 再 来",
+     "err": 0.0
+    }
+   ],
+   "utmosv2_mean": 2.413,
+   "utmosv2_sd": 0.452,
+   "utmosv2_min": 0.535
+  },
+  "qwen06/en": {
+   "n": 40,
+   "err_metric": "WER",
+   "err_mean": 0.029,
+   "lines_with_any_error": 3,
+   "worst5": [
+    {
+     "id": "en02",
+     "text": "Oh, your coffee is here. Enjoy!",
+     "asr": "Oh",
+     "err": 0.833
+    },
+    {
+     "id": "en37",
+     "text": "Oh, a large one, please.",
+     "asr": "Oh, a large one.",
+     "err": 0.2
+    },
+    {
+     "id": "en38",
+     "text": "Oh, large tea, sure. Here you are. Enjoy!",
+     "asr": "Oh, large T? Sure. Here you are. Enjoy.",
+     "err": 0.125
+    },
+    {
+     "id": "en01",
+     "text": "Hello! Here's your coffee. Enjoy!",
+     "asr": "Hello, here's your coffee. Enjoy!",
+     "err": 0.0
+    },
+    {
+     "id": "en03",
+     "text": "Take care!",
+     "asr": "Take care.",
+     "err": 0.0
+    }
+   ],
+   "utmosv2_mean": 3.028,
+   "utmosv2_sd": 0.624,
+   "utmosv2_min": 1.226,
+   "streaming": true,
+   "first_audio_ms_p50": 106.773,
+   "first_audio_ms_p90": 110.78,
+   "total_ms_p50": 3341.298,
+   "total_ms_p90": 4787.155,
+   "audio_s_mean": 4.34,
+   "rtf": 1.017,
+   "usd_per_1000_lines_one_at_a_time": 0.909,
+   "conc8_first_audio_ms_p50": 142.304,
+   "conc8_first_audio_ms_p90": 7310.848,
+   "conc8_total_ms_p50": 4269.178
+  },
+  "qwen06/zh": {
+   "n": 40,
+   "err_metric": "CER",
+   "err_mean": 0.007,
+   "lines_with_any_error": 2,
+   "worst5": [
+    {
+     "id": "zh29",
+     "text": "今天还要茶吗？",
+     "asr": "今 天 还 要 查 吗",
+     "err": 0.167
+    },
+    {
+     "id": "zh04",
+     "text": "不好意思，我不知道。",
+     "asr": "不 好 意 思 啊 我 不 知 道",
+     "err": 0.125
+    },
+    {
+     "id": "zh01",
+     "text": "再见！",
+     "asr": "再 见",
+     "err": 0.0
+    },
+    {
+     "id": "zh02",
+     "text": "拜拜！",
+     "asr": "拜 拜",
+     "err": 0.0
+    },
+    {
+     "id": "zh03",
+     "text": "再见，欢迎再来！",
+     "asr": "再 见 欢 迎 再 来",
+     "err": 0.0
+    }
+   ],
+   "utmosv2_mean": 2.78,
+   "utmosv2_sd": 0.333,
+   "utmosv2_min": 1.864,
+   "streaming": true,
+   "first_audio_ms_p50": 105.789,
+   "first_audio_ms_p90": 111.824,
+   "total_ms_p50": 2305.706,
+   "total_ms_p90": 2816.769,
+   "audio_s_mean": 2.206,
+   "rtf": 1.058,
+   "usd_per_1000_lines_one_at_a_time": 0.481,
+   "conc8_first_audio_ms_p50": 155.504,
+   "conc8_first_audio_ms_p90": 185.436,
+   "conc8_total_ms_p50": 2674.188
+  },
+  "qwen17/en": {
+   "n": 40,
+   "err_metric": "WER",
+   "err_mean": 0.026,
+   "lines_with_any_error": 5,
+   "worst5": [
+    {
+     "id": "en12",
+     "text": "Hi! Enjoy your coffee.",
+     "asr": "Haha, hi! Enjoy your coffee!",
+     "err": 0.25
+    },
+    {
+     "id": "en27",
+     "text": "Sure, here you go.",
+     "asr": "Sir, here you go.",
+     "err": 0.25
+    },
+    {
+     "id": "en38",
+     "text": "Oh, large tea, sure. Here you are. Enjoy!",
+     "asr": "Oh, Large T, sir, here you are. Enjoy!",
+     "err": 0.25
+    },
+    {
+     "id": "en18",
+     "text": "Oh, sorry. What do you need?",
+     "asr": "Oh, sorry. Um, what do you need?",
+     "err": 0.167
+    },
+    {
+     "id": "en28",
+     "text": "Sure, I can take cash or card.",
+     "asr": "Sure, I can take cash or cards.",
+     "err": 0.143
+    }
+   ],
+   "utmosv2_mean": 2.901,
+   "utmosv2_sd": 0.539,
+   "utmosv2_min": 0.905,
+   "streaming": true,
+   "first_audio_ms_p50": 101.527,
+   "first_audio_ms_p90": 105.464,
+   "total_ms_p50": 2203.311,
+   "total_ms_p90": 3827.992,
+   "audio_s_mean": 2.416,
+   "rtf": 1.033,
+   "usd_per_1000_lines_one_at_a_time": 0.514,
+   "conc8_first_audio_ms_p50": 175.434,
+   "conc8_first_audio_ms_p90": 7277.468,
+   "conc8_total_ms_p50": 2978.067
+  },
+  "qwen17/zh": {
+   "n": 40,
+   "err_metric": "CER",
+   "err_mean": 0.03,
+   "lines_with_any_error": 5,
+   "worst5": [
+    {
+     "id": "zh28",
+     "text": "你要冰的吗？",
+     "asr": "鸟 冰 的 吗",
+     "err": 0.4
+    },
+    {
+     "id": "zh06",
+     "text": "没问题！",
+     "asr": "没 问 题 啊",
+     "err": 0.333
+    },
+    {
+     "id": "zh26",
+     "text": "哦，好的，没问题。",
+     "asr": "啊 好 的 没 问 题",
+     "err": 0.167
+    },
+    {
+     "id": "zh29",
+     "text": "今天还要茶吗？",
+     "asr": "今 天 还 要 查 吗",
+     "err": 0.167
+    },
+    {
+     "id": "zh04",
+     "text": "不好意思，我不知道。",
+     "asr": "啊 不 好 意 思 我 不 知 道",
+     "err": 0.125
+    }
+   ],
+   "utmosv2_mean": 2.517,
+   "utmosv2_sd": 0.603,
+   "utmosv2_min": 0.885,
+   "streaming": true,
+   "first_audio_ms_p50": 101.185,
+   "first_audio_ms_p90": 104.568,
+   "total_ms_p50": 1569.187,
+   "total_ms_p90": 2419.969,
+   "audio_s_mean": 1.534,
+   "rtf": 1.09,
+   "usd_per_1000_lines_one_at_a_time": 0.344,
+   "conc8_first_audio_ms_p50": 178.873,
+   "conc8_first_audio_ms_p90": 218.831,
+   "conc8_total_ms_p50": 1887.782
+  },
+  "qwen06/load": {
+   "server_or_model_load_s": 240.633,
+   "first_request_s (compile)": 40.31,
+   "conc8_lines": 80,
+   "conc8_wall_s": 42.909,
+   "usd_per_1000_lines_at_conc8": 0.11,
+   "conc8_audio_seconds_per_second": 5.342
+  },
+  "qwen17/load": {
+   "server_or_model_load_s": 235.702,
+   "first_request_s (compile)": 38.833,
+   "conc8_lines": 80,
+   "conc8_wall_s": 31.701,
+   "usd_per_1000_lines_at_conc8": 0.082,
+   "conc8_audio_seconds_per_second": 4.949
+  },
+  "chatterbox/load": {
+   "server_or_model_load_s": 20.623,
+   "first_request_s (compile)": null,
+   "conc8_lines": 0,
+   "conc8_wall_s": null,
+   "usd_per_1000_lines_at_conc8": null,
+   "conc8_audio_seconds_per_second": null
+  }
+ }
+}

@@ -56,9 +56,10 @@ SAMPLE_LOAD = os.environ.get("SCENE_SAMPLE_LOAD", "0")              # "1": log C
 SWITCHES = {name: os.environ.get(name, default) for name, default in
             (("SCENE_SAMPLE_LOAD", "0"), ("SCENE_SHARED_PROMPT", "0"), ("SCENE_BUSY_RUNNING", "40"),
              ("SCENE_BUSY_ATTEMPTS", "2"),
-             # Admission control: 24 turns in progress, then 429. Little's law at the measured best point (32 learners):
-             # 25.7 turns/s x 0.853 s per turn = 22 in progress; 24 leaves a little room. "0" switches it off.
-             ("SCENE_MAX_TURNS", "24"))}
+             # Admission control: 16 turns in progress, then 429. "0" switches it off. First set to 24 by Little's law
+             # with shared word lists (25.7 turns/s x 0.853 s = 22); with each learner's own words (2026-12-22, 64
+             # learners, 1 L4) full replies were 90-92% at 16 vs 83% at 20 and 71% at 24, so 16.
+             ("SCENE_MAX_TURNS", "16"))}
 
 if QUANT not in ("", "fp8_per_tensor"):
     raise SystemExit('SCENE_QUANT must be "" or "fp8_per_tensor"')

@@ -24,6 +24,9 @@ import modal
 
 APP_NAME = "scene-practice-site"
 API_URL = "https://wh-tjsxi--scene-practice-vllm-us-serve.us-east.modal.run"
+# The partner's voice (deploy/modal_tts.py), its own GPU; "" turns POST /api/speak off (the page uses the browser voice).
+# Its wakes and idle tails draw on the same daily pool as the scene GPU (web/limits.py GPUS).
+SCENE_TTS_URL = "https://wh-tjsxi--scene-practice-tts-us-voice-web.us-east.modal.run"
 POOL_STORE = "scene-practice-site-limits"           # a Modal Dict: today's pool estimate
 POOL_MINUTES = 15                                   # owner's choice: about $0.21/day on a US L4
 GUEST = (6, 8)                                      # (requests per minute, partner lines per day)
@@ -53,4 +56,5 @@ def serve():
     from web.limits import Limits, ModalDictStore
 
     limits = Limits(ModalDictStore(POOL_STORE), guest=GUEST, signed_in=SIGNED_IN, pool_minutes=POOL_MINUTES)
-    return create_site(API_URL, os.environ["SCENE_MODEL_TOKEN"], limits=limits, auth=auth_from_env())
+    return create_site(API_URL, os.environ["SCENE_MODEL_TOKEN"], limits=limits, auth=auth_from_env(),
+                       tts_url=SCENE_TTS_URL)

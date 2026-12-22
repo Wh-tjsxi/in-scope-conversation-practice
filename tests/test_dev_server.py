@@ -1,5 +1,7 @@
 """test_dev_server.py - the prototype website's server: passes only the page's routes on, adds the token itself."""
 
+import json
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -88,3 +90,82 @@ def test_a_learner_goes_to_their_home_regions_server_once_it_has_one(region, hos
     assert TestClient(site).get("/api/health", headers=headers).status_code == 200
     assert seen[0].url.host == host
     assert seen[0].headers["authorization"] == f"Bearer {TOKEN}"
+
+
+# --- the partner's voice: POST /api/speak -----------------------------------------------------------------------------
+
+class Pcm(httpx.AsyncByteStream):
+    def __init__(self, chunks):
+        self.chunks, self.closed = chunks, False
+
+    async def __aiter__(self):
+        for c in self.chunks:
+            yield c
+
+    async def aclose(self):
+        self.closed = True
+
+
+def voice_site(handler, limits=None, tts_url="https://tts.example"):
+    seen = []
+
+    def record(request):
+        seen.append(request)
+        return handler(request)
+
+    site = create_site("https://api.example", TOKEN, transport=httpx.MockTransport(record), limits=limits,
+                       tts_url=tts_url)
+    return TestClient(site), seen
+
+
+def test_speak_streams_the_voice_servers_pcm_through_with_the_token():
+    stream = Pcm([b"\x01\x02", b"\x03\x04"])
+    client, seen = voice_site(lambda r: httpx.Response(200, headers={"x-audio-sample-rate": "24000"}, stream=stream))
+    answer = client.post("/api/speak", json={"text": "Hello!", "language": "en", "extra": 1})
+    assert answer.status_code == 200 and answer.content == b"\x01\x02\x03\x04"
+    assert answer.headers["content-type"] == "audio/pcm" and answer.headers["x-audio-sample-rate"] == "24000"
+    assert seen[0].url == "https://tts.example/speak" and seen[0].headers["authorization"] == f"Bearer {TOKEN}"
+    assert json.loads(seen[0].content) == {"text": "Hello!", "language": "en"}     # only the two fields go on
+    assert stream.closed
+
+
+@pytest.mark.parametrize("body", [{"text": "", "language": "en"}, {"text": "hi", "language": "de"},
+                                  {"text": "x" * 501, "language": "zh"}, {"text": 5, "language": "en"}, "hi"])
+def test_speak_refuses_bad_requests_without_calling_the_voice_server(body):
+    client, seen = voice_site(lambda r: httpx.Response(200))
+    assert client.post("/api/speak", json=body).status_code == 422
+    assert seen == []
+
+
+def test_speak_is_404_when_no_voice_server_is_set_and_502_when_unreachable():
+    client, seen = voice_site(lambda r: httpx.Response(200), tts_url="")
+    assert client.post("/api/speak", json={"text": "hi", "language": "en"}).status_code == 404
+    assert seen == []
+
+    def down(request):
+        raise httpx.ConnectError("down")
+    client, _ = voice_site(down)
+    answer = client.post("/api/speak", json={"text": "hi", "language": "en"})
+    assert answer.status_code == 502 and "voice server" in answer.json()["detail"]
+
+
+def test_speak_passes_the_voice_servers_errors_back():
+    client, _ = voice_site(lambda r: httpx.Response(422, json={"detail": "need text"}))
+    answer = client.post("/api/speak", json={"text": "hi", "language": "en"})
+    assert (answer.status_code, answer.json()) == (422, {"detail": "need text"})
+
+
+def test_speak_counts_per_minute_and_on_the_voice_gpu_but_not_toward_the_days_lines():
+    from web.limits import Limits, MemoryStore
+    store = MemoryStore()
+    limits = Limits(store, guest=(3, 1), signed_in=(100, 100), pool_minutes=1000)
+    client, seen = voice_site(lambda r: httpx.Response(200, json={"line": "hi"}) if r.url.path == "/talk"
+                              else httpx.Response(200, stream=Pcm([b"\x00\x00"])), limits=limits)
+    assert client.post("/api/talk", json={}).status_code == 200            # the day's one partner line
+    assert client.post("/api/speak", json={"text": "hi", "language": "en"}).status_code == 200
+    assert client.post("/api/speak", json={"text": "hi", "language": "en"}).status_code == 200
+    refused = client.post("/api/speak", json={"text": "hi", "language": "en"})
+    assert refused.status_code == 429 and refused.json()["limit"] == "minute" and "Retry-After" in refused.headers
+    pool = next(iter(store.data.values()))
+    assert "until_voice" in pool and "until" in pool                         # both GPUs counted in the one pool
+    assert len(seen) == 3

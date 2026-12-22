@@ -6,7 +6,8 @@ adds rate limits, the daily GPU pool, and Google/GitHub sign-in: web/limits.py, 
 
 The browser never sees the API token. This server serves the page from web/static/ and passes only the routes the
 page needs on to the scene API, adding the token itself. Settings: SCENE_API_URL (default: the Modal deployment);
-the token from SCENE_API_TOKEN, else SCENE_MODEL_TOKEN in .env (the deployment uses that value for both).
+the token from SCENE_API_TOKEN, else SCENE_MODEL_TOKEN in .env (the deployment uses that value for both);
+SCENE_TTS_URL, the partner's voice (deploy/modal_tts.py), for POST /api/speak (unset: the page uses the browser's voice).
 """
 
 import json
@@ -16,8 +17,9 @@ from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.background import BackgroundTask
 
 from web.auth import ACCOUNT_PREFIXES, Auth, account_of, add_auth_routes, auth_from_env
 from web.limits import Limits
@@ -43,20 +45,58 @@ REFUSALS = {   # (reason, signed in) -> the message shown on the page; both lang
 
 def create_site(api_url: str, token: str, transport: httpx.AsyncBaseTransport | None = None,
                 region_urls: dict[str, str] | None = None, limits: Limits | None = None, auth: Auth | None = None,
-                auth_transport: httpx.AsyncBaseTransport | None = None) -> FastAPI:
+                auth_transport: httpx.AsyncBaseTransport | None = None, tts_url: str = "") -> FastAPI:
     """region_urls: a deployed region's address ({"eu": "https://…"}). The page names its learner's home region in the
     X-Scene-Region header; a region with no address yet (or none named) goes to api_url.
     limits: the public site's rate limits and daily pool (None: no limits, as on your own computer).
-    auth: Google/GitHub sign-in (None: guests only). A signed-in learner may touch only their own learner id."""
+    auth: Google/GitHub sign-in (None: guests only). A signed-in learner may touch only their own learner id.
+    tts_url: the partner's voice (deploy/modal_tts.py); "" = no /api/speak (the page then uses the browser's voice)."""
     if not token:
         raise ValueError("an API token is required")
     urls = {"": api_url, **{name: url for name, url in (region_urls or {}).items() if name in REGIONS and url}}
     clients = {name: httpx.AsyncClient(base_url=url.rstrip("/"), headers={"Authorization": f"Bearer {token}"},
                                        timeout=WAKE_SECONDS, follow_redirects=True, transport=transport)
                for name, url in urls.items()}
+    voice = httpx.AsyncClient(base_url=tts_url.rstrip("/"), headers={"Authorization": f"Bearer {token}"},
+                              timeout=WAKE_SECONDS, follow_redirects=True, transport=transport) if tts_url else None
     site = FastAPI(title="Scene practice")
     allowance = {"guest": limits.tiers[False][1], "signed_in": limits.tiers[True][1]} if limits else None
     add_auth_routes(site, auth, httpx.AsyncClient(timeout=15, transport=auth_transport), allowance)
+
+    @site.post("/api/speak")
+    async def speak(request: Request) -> Response:
+        """The partner's line as audio: raw PCM (s16le, mono) streamed through, sample rate in x-audio-sample-rate.
+        Counts per minute and toward the daily pool (on the voice GPU), not toward the day's partner lines."""
+        if voice is None:
+            return JSONResponse({"detail": "no voice server here"}, 404)
+        try:
+            data = json.loads(await request.body())
+        except ValueError:
+            data = None
+        if (not isinstance(data, dict) or not isinstance(data.get("text"), str) or not 0 < len(data["text"]) <= 500
+                or data.get("language") not in ("en", "zh")):
+            return JSONResponse({"detail": "need text (1-500 characters) and language en or zh"}, 422)
+        who = account_of(request, auth)
+        if limits is not None:
+            refused = await limits.refuse(who["account"] if who else _address(request), who is not None,
+                                          turn=False, gpu="voice")
+            if refused:
+                reason, seconds = refused
+                return JSONResponse({"detail": REFUSALS[reason], "limit": reason}, 429,
+                                    headers={"Retry-After": str(seconds)})
+        try:
+            answer = await voice.send(voice.build_request("POST", "/speak",
+                                                          json={"text": data["text"], "language": data["language"]}),
+                                      stream=True)
+        except httpx.HTTPError as problem:
+            return JSONResponse({"detail": f"the voice server could not be reached: {type(problem).__name__}"}, 502)
+        if answer.status_code != 200:
+            content = await answer.aread()
+            await answer.aclose()
+            return Response(content, answer.status_code, media_type=answer.headers.get("content-type"))
+        return StreamingResponse(answer.aiter_raw(), media_type="audio/pcm", background=BackgroundTask(answer.aclose),
+                                 headers={"x-audio-sample-rate": answer.headers.get("x-audio-sample-rate", "24000"),
+                                          "cache-control": "no-store"})
 
     @site.api_route("/api/{path:path}", methods=["GET", "POST"])
     async def pass_on(path: str, request: Request) -> Response:
@@ -132,4 +172,4 @@ def _token_from_env() -> str:
 def site_from_env() -> FastAPI:
     regions = {name: os.environ.get(f"SCENE_API_URL_{name.upper()}", "") for name in REGIONS}
     return create_site(os.environ.get("SCENE_API_URL", DEFAULT_API_URL), _token_from_env(), region_urls=regions,
-                       auth=auth_from_env())
+                       auth=auth_from_env(), tts_url=os.environ.get("SCENE_TTS_URL", ""))
