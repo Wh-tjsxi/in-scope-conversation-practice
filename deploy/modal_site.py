@@ -1,0 +1,56 @@
+"""
+modal_site.py - the PUBLIC practice website on Modal: CPU only, in front of the GPU scene API (deploy/modal_vllm.py).
+
+    modal secret create scene-site ...        # once: sign-in settings, see docs/SITE.md
+    modal deploy deploy/modal_site.py         # prints the site's URL
+    modal app stop scene-practice-site        # take the site down (the GPU app is separate)
+
+What it adds to the website you run locally (web/dev_server.py):
+- Cost limits (web/limits.py), all chosen by the owner except the per-minute values:
+    shared pool   POOL_MINUTES of estimated GPU-awake time per UTC day for everyone together; then "come back tomorrow"
+    per day       GUEST / SIGNED_IN partner lines (POST /talk) per visitor; a guest is an internet address
+    per minute    every /api request counts: saving words and loading the list are requests too, so the guest value
+                  leaves room for sign-in + save + load + a line or two in the same minute
+- Sign-in with Google or GitHub (web/auth.py); a signed-in learner can use only their own word list.
+
+max_containers=1: the limiter keeps per-visitor counts in this one container's memory and serializes pool updates.
+The pool itself lives in a Modal Dict, so a restart does not reset it; per-visitor counts do reset when the container
+scales down (SCALEDOWN_SECONDS without visitors). The pool, not the per-visitor count, is the cost cap.
+"""
+
+from pathlib import Path
+
+import modal
+
+APP_NAME = "scene-practice-site"
+API_URL = "https://wh-tjsxi--scene-practice-vllm-us-serve.us-east.modal.run"
+POOL_STORE = "scene-practice-site-limits"           # a Modal Dict: today's pool estimate
+POOL_MINUTES = 15                                   # owner's choice: about $0.21/day on a US L4
+GUEST = (6, 8)                                      # (requests per minute, partner lines per day)
+SIGNED_IN = (12, 60)
+SCALEDOWN_SECONDS = 300
+ROOT = Path(__file__).resolve().parent.parent
+
+image = (
+    modal.Image.debian_slim(python_version="3.12")
+    .uv_pip_install("fastapi==0.168.3", "httpx==0.29.0")       # the same pins as pyproject.toml
+    # The website package (Python + the page and its art). face_src is the face's TypeScript source, already built
+    # into web/static/face.
+    .add_local_dir(ROOT / "web", "/root/web", ignore=["face_src", "**/__pycache__"])
+)
+app = modal.App(APP_NAME)
+
+
+@app.function(image=image, secrets=[modal.Secret.from_name("scene-site"), modal.Secret.from_name("scene-model-token")],
+              max_containers=1, scaledown_window=SCALEDOWN_SECONDS, timeout=20 * 60)
+@modal.concurrent(max_inputs=200)       # one container serves everyone; a 2-minute GPU wake must not block others
+@modal.asgi_app()
+def serve():
+    import os
+
+    from web.auth import auth_from_env
+    from web.dev_server import create_site
+    from web.limits import Limits, ModalDictStore
+
+    limits = Limits(ModalDictStore(POOL_STORE), guest=GUEST, signed_in=SIGNED_IN, pool_minutes=POOL_MINUTES)
+    return create_site(API_URL, os.environ["SCENE_MODEL_TOKEN"], limits=limits, auth=auth_from_env())

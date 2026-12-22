@@ -1,0 +1,9 @@
+{
+  "name": "scene-practice-face",
+  "private": true,
+  "description": "Build-only: bundles the partner's face rig into web/static/face/face.js (see entry.ts for the command).",
+  "devDependencies": {
+    "esbuild": "0.24.2",
+    "pixi.js": "7.4.2"
+  }
+}

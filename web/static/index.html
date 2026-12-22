@@ -1,0 +1,899 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Scene practice · the coffee shop</title>
+<style>
+:root{
+  --bg:#faf5ee;--surface:#fff;--ink:#2b1d14;--mute:#6f5a4b;--line:#ecdccb;--line-strong:#dcc5ad;
+  --brew:#5a3420;--brew-2:#472817;--accent:#c0521c;--accent-2:#a9461a;--accent-soft:#fbe7da;
+  --new:#fff1c2;--new-ink:#9a3f12;--ok:#276a43;--ok-soft:#e6f4ea;--bad:#a8361a;--sand:#f5ebdf;
+  --s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--s7:48px;
+  --r1:10px;--r2:14px;--r3:20px;--r4:28px;
+  --shadow-1:0 1px 2px rgba(60,30,10,.06),0 2px 8px rgba(60,30,10,.05);
+  --shadow-2:0 1px 2px rgba(60,30,10,.06),0 12px 32px rgba(60,30,10,.10);
+  --ring:0 0 0 3px rgba(192,82,28,.35);
+  --serif:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,"Songti SC","STSong",serif;
+  --header:64px;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:none;box-shadow:var(--ring)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- header ---------- */
+header.top{position:sticky;top:0;z-index:20;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:var(--s4);
+  min-height:var(--header);padding:var(--s2) max(3vw,var(--s4));background:rgba(250,245,238,.88);
+  backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:var(--s2);font-weight:650;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
+.brand svg{width:28px;height:28px;flex:none}
+.brand b{color:var(--accent-2);font-weight:650}
+.who{justify-self:end;display:flex;align-items:center;gap:var(--s2);font-size:14px;color:var(--mute);min-width:0;text-align:right}
+.who .btn{padding:6px 12px;font-size:13px;border-radius:999px}
+.who .login-btn{padding:8px 16px;font-size:14px}
+.who .login .dd-list{left:auto;right:0;width:260px;text-align:left}
+.who .login .dd-list li{padding:0}
+.who .login .dd-list a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:var(--ink);
+  text-decoration:none;font-weight:600}
+.who .login .dd-list a:hover,.who .login .dd-list a:focus-visible{background:var(--accent-soft);outline:none}
+.who .login .dd-list svg{width:18px;height:18px;flex:none}
+.steps{display:flex;gap:4px;padding:4px;background:var(--sand);border-radius:999px;border:1px solid var(--line)}
+.steps button{display:flex;align-items:center;gap:var(--s2);border:0;background:transparent;border-radius:999px;padding:6px 14px 6px 6px;
+  font-size:14px;font-weight:550;cursor:pointer;color:var(--mute);white-space:nowrap;transition:background .15s,color .15s}
+.steps button .n{display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--surface);font-size:12px;
+  font-weight:700;color:var(--mute);border:1px solid var(--line)}
+.steps button:hover:not(:disabled):not([aria-current=true]){color:var(--ink);background:rgba(255,255,255,.6)}
+.steps button[aria-current=true]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow-1)}
+.steps button[aria-current=true] .n{background:var(--accent);border-color:var(--accent);color:#fff}
+.steps button:disabled{opacity:.5;cursor:default}
+
+/* ---------- layout ---------- */
+main.layout{max-width:1200px;margin:0 auto;padding:var(--s5) max(3vw,var(--s4)) var(--s7);
+  display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:var(--s6);align-items:start}
+main.layout[data-step=practice]{grid-template-columns:minmax(0,1fr)}
+main.layout[data-step=practice] .demo,main.layout[data-step=practice] .pane{display:none}
+section[hidden],[hidden]{display:none!important}
+.pane{min-width:0}
+
+/* ---------- buttons, fields ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s2);border:0;border-radius:var(--r1);padding:11px 18px;
+  background:var(--accent);color:#fff;cursor:pointer;font-weight:600;line-height:1.2;text-decoration:none;
+  transition:background .15s,transform .05s,box-shadow .15s}
+.btn:hover:not(:disabled){background:var(--accent-2)}
+.btn:active:not(:disabled){transform:translateY(1px)}
+.btn.quiet{background:var(--sand);color:var(--ink);font-weight:550;border:1px solid var(--line)}
+.btn.quiet:hover:not(:disabled){background:#efe1d1}
+.btn.dark{background:var(--brew)}
+.btn.dark:hover:not(:disabled){background:var(--brew-2)}
+.btn:disabled{opacity:.5;cursor:default}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}
+.field>span{font-size:14px;font-weight:600;color:var(--ink)}
+.field small{font-size:13px;color:var(--mute)}
+select,input[type=text],textarea{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line-strong);border-radius:var(--r1);
+  background:#fffdfa;color:var(--ink);transition:border-color .15s,box-shadow .15s}
+select{appearance:none;-webkit-appearance:none;padding-right:36px;cursor:pointer;text-overflow:ellipsis;
+  background:#fffdfa url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236f5a4b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 13px center/12px 8px no-repeat}
+select:hover,input[type=text]:hover,textarea:hover{border-color:#c9ab8d}
+select:focus-visible,input[type=text]:focus-visible,textarea:focus-visible{border-color:var(--accent)}
+input::placeholder,textarea::placeholder{color:#806b5b}
+/* Styled pickers (fancySelect): the button looks like the closed select above, the list like the page's cards. */
+.dd-native{display:none}
+.dd{position:relative;min-width:0}
+.dd-btn{width:100%;min-width:0;padding:11px 36px 11px 12px;border:1px solid var(--line-strong);border-radius:var(--r1);
+  color:var(--ink);font:inherit;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;
+  background:#fffdfa url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%236f5a4b' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") right 13px center/12px 8px no-repeat;
+  transition:border-color .15s,box-shadow .15s}
+.dd-btn:hover{border-color:#c9ab8d}
+.dd-btn:focus-visible,.dd-btn[aria-expanded=true]{border-color:var(--accent);outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+.dd-list{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);margin:0;padding:6px;list-style:none;
+  background:var(--surface);border:1px solid var(--line);border-radius:var(--r2,14px);box-shadow:var(--shadow-2);
+  max-height:280px;overflow:auto;outline:none}
+.dd-list li{position:relative;padding:10px 12px 10px 34px;border-radius:10px;color:var(--ink);cursor:pointer;line-height:1.35}
+.dd-list li.on{background:var(--accent-soft)}
+.dd-list li[aria-selected=true]{font-weight:600}
+.dd-list li[aria-selected=true]::before{content:"";position:absolute;left:13px;top:50%;width:6px;height:11px;margin-top:-7px;
+  border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(45deg)}
+@media (prefers-reduced-motion:no-preference){.dd-list:not([hidden]){animation:ddIn .12s ease-out}}
+@keyframes ddIn{from{opacity:0;transform:translateY(-4px)}}
+textarea{min-height:132px;resize:vertical;line-height:1.55}
+.msg{font-size:14px;color:var(--mute);min-height:1.5em;margin:var(--s3) 0 0}
+.msg.bad{color:var(--bad)}
+
+/* ---------- step card ---------- */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r3);padding:var(--s6);box-shadow:var(--shadow-2);container-type:inline-size}
+.card h2{font-family:var(--serif);font-weight:600;font-size:30px;line-height:1.15;letter-spacing:-.01em;margin:0 0 var(--s2)}
+.lede{color:var(--mute);margin:0 0 var(--s5);font-size:16px}
+.pickers{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s4);margin-bottom:var(--s5)}
+.oauth{display:grid;gap:var(--s2)}
+.oauth a{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:var(--s3);padding:12px 14px;border:1px solid var(--line-strong);
+  border-radius:var(--r1);background:var(--surface);color:var(--ink);text-decoration:none;font-weight:600;
+  transition:border-color .15s,box-shadow .15s,background .15s}
+.oauth a:hover{border-color:var(--accent);background:#fffaf6;box-shadow:var(--shadow-1)}
+.oauth a[hidden]{display:none}
+.oauth svg{width:20px;height:20px}
+.oauth small{color:var(--mute);font-weight:500;font-size:13px;text-align:right}
+@container (max-width:400px){   /* a narrow card (phones): the daily allowance goes under the button's label */
+  .oauth a{grid-template-columns:20px 1fr;row-gap:0;padding:10px 14px}
+  .oauth a svg{grid-row:span 2}
+  .oauth small{grid-column:2;text-align:left;font-size:12px}
+}
+.or{display:flex;align-items:center;gap:var(--s3);color:var(--mute);font-size:13px;margin:var(--s4) 0}
+.or[hidden]{display:none}
+.or::before,.or::after{content:"";flex:1;border-top:1px solid var(--line)}
+.note{font-size:13px;color:var(--mute);margin:0 0 var(--s3);padding:var(--s2) var(--s3);background:var(--sand);border-radius:var(--r1)}
+.note:empty{display:none}
+.inline{display:flex;gap:var(--s2);margin-top:6px}
+.inline input{flex:1}
+.actions{display:flex;gap:var(--s2);flex-wrap:wrap;align-items:center;margin-top:var(--s3)}
+.actions .push{margin-left:auto}
+.words-head{display:flex;align-items:center;justify-content:space-between;margin-top:var(--s2);padding-top:var(--s4);border-top:1px solid var(--line)}
+.words-head h3{margin:0;font-size:15px}
+.count{font-size:12px;font-weight:700;color:var(--brew);background:var(--sand);border-radius:999px;padding:2px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:var(--s3);max-height:220px;overflow:auto;padding:2px}
+.chip{font-size:14px;background:var(--ok-soft);color:var(--ok);border-radius:999px;padding:4px 12px}
+
+/* ---------- the café stage (demo and practice) ---------- */
+.stagebox{position:relative;overflow:hidden;border-radius:var(--r3);container-type:size;isolation:isolate;
+  background:#e9d6bf url("/art/stage/backgrounds/coffee_shop.webp") 32% center/cover no-repeat}
+.stagebox .still{position:absolute;left:50%;bottom:0;height:86%;width:auto;transform:translate(-50%,4%);transform-origin:50% 100%;
+  filter:drop-shadow(0 6px 14px rgba(50,25,8,.22));-webkit-mask-image:linear-gradient(180deg,#000 80%,transparent);
+  mask-image:linear-gradient(180deg,#000 80%,transparent);animation:breathe 5s ease-in-out infinite}
+.stagebox .still.talking{animation:breathe 5s ease-in-out infinite,nod .9s ease-in-out infinite}
+@keyframes breathe{0%,100%{transform:translate(-50%,4%) scale(1)}50%{transform:translate(-50%,4%) scale(1.012)}}
+@keyframes nod{0%,100%{translate:0 0}50%{translate:0 -3px}}
+/* the live face (web/static/face/face.js) fills the whole stage, sized by the stage's height */
+.stagebox #faceStage{position:absolute;inset:0;margin:0;border-radius:0;aspect-ratio:auto;z-index:1}
+.stagebox #faceStage .pf-fig{width:calc(86cqh * 754 / 849);transform:translate(-50%,4%) scale(1)}
+.stagebox #faceStage[data-state=speaking] .pf-fig{transform:translate(-50%,5%) scale(1.06)}
+.stagebox #faceStage[data-state=speaking] .pf-bg{transform:scale(1.04)}
+.stagebox #faceStage .pf-think{right:auto;left:calc(50% + 24cqh);top:16%}
+.pill{position:absolute;z-index:2;top:var(--s3);left:var(--s3);display:flex;align-items:center;gap:6px;padding:5px 12px 5px 8px;
+  border-radius:999px;background:rgba(255,255,255,.9);font-size:13px;font-weight:600;color:var(--ink);box-shadow:var(--shadow-1)}
+.pill svg{width:18px;height:18px}
+.pill.right{left:auto;right:var(--s3);padding:5px 10px;color:var(--accent);text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+.pill.right::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);animation:pulse 1.6s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25}}
+
+/* ---------- messages (shared by the demo and the practice log) ---------- */
+.said{max-width:86%;padding:10px 14px;border-radius:18px;line-height:1.45;animation:rise .25s ease-out both;overflow-wrap:anywhere}
+.said.partner{background:var(--surface);align-self:flex-start;border-bottom-left-radius:6px;box-shadow:var(--shadow-1);border:1px solid var(--line)}
+.said.learner{background:var(--brew);color:#fff;align-self:flex-end;border-bottom-right-radius:6px}
+.said .meta{display:block;font-size:12px;color:var(--mute);margin-top:6px}
+.said.dots{display:flex;gap:5px;padding:14px 16px}
+.said.dots i{width:7px;height:7px;border-radius:50%;background:var(--mute);animation:dot 1.2s infinite ease-in-out}
+.said.dots i:nth-child(2){animation-delay:.2s}.said.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,80%,100%{opacity:.25}40%{opacity:1}}
+@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+mark.new{background:var(--new);border-bottom:2px dotted var(--accent);padding:0 2px;border-radius:3px;color:inherit}
+mark.new::after{content:"new";font-size:10px;font-weight:700;color:var(--new-ink);vertical-align:super;margin-left:2px}
+:lang(zh-CN) mark.new::after{content:"生词"}
+.wchips,.adds{display:flex;flex-wrap:wrap;gap:6px;margin-top:var(--s2)}
+.wchip{display:inline-flex;align-items:center;gap:6px;font-size:13px;border-radius:999px;padding:3px 4px 3px 10px;animation:rise .3s ease-out both}
+.wchip em{font-style:normal;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;border-radius:999px;padding:2px 7px}
+.wchip.known{background:var(--ok-soft);color:var(--ok)}
+.wchip.known em{background:#fff;color:var(--ok)}
+.wchip.new{background:var(--new);color:var(--new-ink);box-shadow:inset 0 0 0 1px #f2c98a}
+.wchip.new em{background:var(--accent);color:#fff}
+.adds button{display:inline-flex;align-items:center;gap:6px;font-size:13px;border:1px dashed var(--accent);background:var(--new);color:var(--new-ink);
+  border-radius:999px;padding:3px 10px;cursor:pointer;font-weight:600;transition:background .15s}
+.adds button:hover{background:#ffe7a3}
+.adds button::after{content:attr(data-tag);font-size:10px;text-transform:uppercase;letter-spacing:.05em;color:var(--new-ink);opacity:.8}
+.adds button.done{border-style:solid;border-color:var(--ok);color:var(--ok);background:var(--ok-soft);cursor:default}
+.adds button.done::after{content:none}
+
+/* ---------- demo panel ---------- */
+.demo{position:sticky;top:calc(var(--header) + var(--s5));min-width:0}
+.device{display:flex;flex-direction:column;height:min(calc(100dvh - var(--header) - 64px),760px);min-height:540px;background:var(--surface);
+  border:1px solid var(--line);border-radius:var(--r4);padding:var(--s3);box-shadow:var(--shadow-2)}
+.device .stagebox{flex:1 1 auto;min-height:0}
+.demo-chat{flex:0 0 228px;display:flex;flex-direction:column;justify-content:flex-end;gap:var(--s2);overflow:hidden;padding:var(--s3) var(--s2) var(--s2);
+  -webkit-mask-image:linear-gradient(180deg,transparent,#000 22%);mask-image:linear-gradient(180deg,transparent,#000 22%)}
+.demo-input{display:flex;align-items:center;gap:var(--s2);margin:0 var(--s1) var(--s1);padding:10px 8px 10px 14px;border:1px solid var(--line-strong);
+  border-radius:999px;background:#fffdfa;font-size:15px;min-height:46px}
+.demo-input span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.demo-input span:empty::before{content:attr(data-holder);color:#806b5b}
+.demo-input b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--accent);flex:none}
+.demo-input b svg{width:14px;height:14px}
+
+/* ---------- practice ---------- */
+.practice{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:var(--s5);height:calc(100dvh - var(--header) - 72px);min-height:560px}
+.talk-stage{display:flex;flex-direction:column;gap:var(--s3);min-height:0}
+.talk-stage .stagebox{flex:1 1 auto;min-height:0;box-shadow:var(--shadow-2)}
+.caption{position:absolute;z-index:2;left:0;right:0;bottom:0;padding:var(--s7) var(--s4) var(--s4);
+  background:linear-gradient(180deg,transparent,rgba(43,29,20,.55))}
+.bubble{background:rgba(255,255,255,.96);border-radius:var(--r2);padding:12px 16px;font-size:18px;line-height:1.45;box-shadow:var(--shadow-2);
+  max-width:560px;margin:0 auto;overflow-wrap:anywhere}
+.bubble.waiting{color:var(--mute);font-size:15px}
+.stage-bar{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2) var(--s4)}
+label.switch{display:flex;gap:var(--s2);align-items:center;font-size:14px;color:var(--mute);cursor:pointer}
+label.switch input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+.legend{font-size:13px;color:var(--mute);margin:0;flex-basis:100%}
+.chat{display:flex;flex-direction:column;min-height:0;background:var(--surface);border:1px solid var(--line);border-radius:var(--r3);box-shadow:var(--shadow-2);overflow:hidden}
+.log{flex:1 1 auto;min-height:0;overflow:auto;padding:var(--s4);display:flex;flex-direction:column;gap:var(--s3);background:linear-gradient(#fffdfa,#fbf6ef)}
+.log:empty::before{content:attr(data-empty);margin:auto;color:#806b5b;font-size:14px;text-align:center;max-width:260px}
+form.say{display:flex;gap:var(--s2);padding:var(--s3);border-top:1px solid var(--line);background:var(--surface)}
+form.say input{border-radius:999px;padding-left:16px}
+form.say .btn{border-radius:999px;padding:11px 18px}
+form.say .btn svg{width:16px;height:16px}
+.chat .msg{margin:0;padding:0 var(--s4) var(--s2);min-height:0}
+.chat .msg:empty{display:none}
+
+/* ---------- phones and narrow windows ---------- */
+@media (max-width:899px){
+  :root{--header:auto}
+  header.top{grid-template-columns:1fr auto;grid-template-areas:"brand who" "steps steps";row-gap:var(--s2);padding:var(--s2) var(--s4)}
+  .brand{grid-area:brand}.who{grid-area:who}
+  .steps{grid-area:steps;justify-self:stretch}
+  .steps button{flex:1;justify-content:center;padding:6px 8px 6px 6px;font-size:13px}
+  main.layout{grid-template-columns:minmax(0,1fr);gap:var(--s4);padding:var(--s4) var(--s4) var(--s6)}
+  main.layout[data-step=words] .demo{display:none}
+  .demo{position:static}
+  .device{height:auto;min-height:0;padding:var(--s2);border-radius:var(--r3)}
+  .device .stagebox{flex:none;height:170px}
+  .demo-chat{flex-basis:172px;padding:var(--s2) var(--s1) var(--s1);-webkit-mask-image:none;mask-image:none;font-size:15px}
+  .demo-input{display:none}
+  .card{padding:var(--s5) var(--s4);border-radius:var(--r3)}
+  .card h2{font-size:25px}
+  .practice{display:flex;flex-direction:column;height:auto;min-height:0;gap:var(--s3)}
+  .talk-stage .stagebox{flex:none;height:min(34vh,300px);min-height:210px}
+  .said{scroll-margin-bottom:96px}
+  .bubble{font-size:16px;padding:10px 14px}
+  .caption{padding:var(--s6) var(--s3) var(--s3)}
+  .chat{overflow:visible;border-radius:var(--r2)}
+  .log{min-height:200px;border-radius:var(--r2) var(--r2) 0 0}
+  form.say{position:sticky;bottom:0;z-index:5;padding:var(--s2) var(--s2) max(var(--s2),env(safe-area-inset-bottom));border-radius:0 0 var(--r2) var(--r2);
+    box-shadow:0 -6px 16px rgba(60,30,10,.06)}
+}
+@media (max-width:520px){
+  .who{font-size:13px}
+  .actions .push{margin-left:0;flex-basis:100%}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#c0521c"/><path d="M8 13h13v5a6 6 0 0 1-6 6h-1a6 6 0 0 1-6-6z" fill="#fff"/><path d="M21 15h1.5a2.5 2.5 0 0 1 0 5H21" fill="none" stroke="#fff" stroke-width="2"/><path d="M12 6.5c-1 1.2 1 2 0 3.5M16 6.5c-1 1.2 1 2 0 3.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <span>Scene <b>practice</b></span>
+  </div>
+  <nav class="steps" aria-label="Steps">
+    <button data-step="signin"><span class="n">1</span><span data-t="step1">Sign in</span></button>
+    <button data-step="words"><span class="n">2</span><span data-t="step2">My words</span></button>
+    <button data-step="practice"><span class="n">3</span><span data-t="step3">Practice</span></button>
+  </nav>
+  <div class="who" id="who"></div>
+</header>
+
+<main class="layout" id="layout">
+<!-- A scripted preview of a practice turn (no network): the partner speaks, the words she uses are labelled, the learner answers. -->
+<aside class="demo" id="demo" aria-hidden="true">
+  <div class="device">
+    <div class="stagebox" id="demoStage">
+      <img class="still" id="demoStill" src="/art/companions/girl/still.webp" alt="">
+      <span class="pill"><svg viewBox="0 0 24 24"><path d="M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" fill="#c0521c"/><path d="M16 10.5h1a2 2 0 0 1 0 4h-1" fill="none" stroke="#c0521c" stroke-width="1.6"/></svg><span data-t="place">At the coffee shop</span> · <span class="pname">Mia</span></span>
+      <span class="pill right" data-t="preview">Preview</span>
+    </div>
+    <div class="demo-chat" id="demoChat"></div>
+    <div class="demo-input"><span id="demoTyping" data-holder=""></span><b><svg viewBox="0 0 16 16"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></b></div>
+  </div>
+</aside>
+
+<div class="pane" id="pane">
+<section id="signin">
+  <div class="card">
+    <h2 data-t="welcome">Order a coffee in Chinese</h2>
+    <p class="lede" data-t="signinHint">Your partner speaks only with words you know.</p>
+    <div class="pickers">
+      <label class="field"><span data-t="pairLabel">I speak → I'm learning</span>
+        <select id="pair">
+          <option value="zh-en">中文 → English（我在学英语）</option>
+          <option value="en-zh">English → 中文 (learning Chinese)</option>
+        </select></label>
+      <!-- Founder, 2026-12-22: customers don't choose the server; it stays automatic (from the time zone). -->
+      <label class="field" hidden><span data-t="regionLabel">Practice server</span>
+        <select id="region"><option value="us"></option><option value="eu"></option><option value="ap"></option></select>
+        <small data-t="regionNote">Each server keeps its own word list.</small></label>
+    </div>
+    <div class="oauth" id="oauth" aria-label="Sign-in options">
+      <a href="/auth/google/start" id="google" hidden><svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg><span data-t="google">Continue with Google</span> <small id="googleNote"></small></a>
+      <a href="/auth/github/start" id="github" hidden><svg viewBox="0 0 16 16" aria-hidden="true"><path fill="#24292f" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg><span data-t="github">Continue with GitHub</span> <small id="githubNote"></small></a>
+    </div>
+    <div class="or" id="orGuest" data-t="forPrototype">or try as a guest</div>
+    <form id="nameForm">
+      <p class="note" id="guestNote"></p>
+      <label class="field" for="name"><span data-t="nameLabel">Practice name</span></label>
+      <div class="inline"><input id="name" type="text" maxlength="64" pattern="[A-Za-z0-9_\-]{1,64}" required autocomplete="off" placeholder="e.g. lin"><button class="btn" data-t="start">Start</button></div>
+    </form>
+    <p class="msg" id="signinMsg"></p>
+  </div>
+</section>
+
+<section id="words" hidden>
+  <div class="card">
+    <h2 id="wordsTitle" data-t="wordsTitle">Words you know</h2>
+    <p class="lede" data-t="wordsHint">Paste a word list or any text you've studied.</p>
+    <textarea id="material" aria-labelledby="wordsTitle"placeholder="hello&#10;thank you&#10;how much is it&#10;Nice to meet you. My name is Lin."></textarea>
+    <div class="actions">
+      <button class="btn" id="saveWords" data-t="addWords">Add these words</button>
+      <label class="btn quiet" for="file" data-t="upload" tabindex="0">Upload .txt</label><input id="file" type="file" accept=".txt,text/plain" hidden>
+      <button class="btn dark push" id="toPractice" data-t="goPractice">Go practise →</button>
+    </div>
+    <p class="msg" id="wordsMsg"></p>
+    <div class="words-head"><h3 data-t="yourWords">Your words</h3><span class="count" id="knownCount">0</span></div>
+    <div class="chips" id="known"></div>
+  </div>
+</section>
+</div>
+
+<section id="practice" class="practice" hidden>
+  <div class="talk-stage">
+    <div class="stagebox" id="practiceStage">
+      <img class="still" id="mia" src="/art/companions/girl/still.webp" alt="">
+      <span class="pill"><svg viewBox="0 0 24 24"><path d="M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" fill="#c0521c"/><path d="M16 10.5h1a2 2 0 0 1 0 4h-1" fill="none" stroke="#c0521c" stroke-width="1.6"/></svg><span data-t="place">At the coffee shop</span> · <span class="pname">Mia</span></span>
+      <div id="faceStage" hidden aria-hidden="true"></div>
+      <div class="caption"><div class="bubble waiting" id="bubble">Press "Start the scene" and Mia will greet you.</div></div>
+    </div>
+    <div class="stage-bar">
+      <button class="btn" id="start" data-t="startScene">Start the scene</button>
+      <label class="switch"><input type="checkbox" id="speak"> <span data-t="readAloud">read Mia's lines aloud</span></label>
+      <p class="legend"><mark class="new" id="legendWord">word</mark> <span data-t="legend">= a new word · tap ＋ to save it</span></p>
+    </div>
+  </div>
+  <div class="chat">
+    <div class="log" id="log" aria-live="polite" data-empty=""></div>
+    <form class="say" id="sayForm">
+      <input id="line" type="text" maxlength="300" autocomplete="off" placeholder="Type what you say to Mia…" disabled>
+      <button class="btn" id="send" disabled><span data-t="say">Say</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 3.5 13.5 8 9 12.5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </form>
+    <p class="msg" id="practiceMsg"></p>
+  </div>
+</section>
+</main>
+
+<script>
+"use strict";
+const MAX_TURNS = 40;
+const $ = (id) => document.getElementById(id);
+let learner = localStorage.getItem("learner") || "";
+let conversation = [];
+let awake = false;
+// Signed in (Google/GitHub): the server derives the learner id from the account and lets it touch only that one.
+let account = null, created = false;
+let authInfo = {providers: [], allowance: null};
+
+// A language pair: the learner's own language -> the one they practise. The page speaks the first; the partner the second.
+const PAIRS = {
+  "zh-en": {ui: "zh", scene: "coffee", partner: "Mia", voice: "en-US",
+            example: "hello\nthank you\nhow much is it\nNice to meet you. My name is Lin."},
+  "en-zh": {ui: "en", scene: "coffee_zh", partner: "小美", voice: "zh-CN", example: "你好\n谢谢\n多少钱\n我要一杯拿铁"},
+};
+// The home region: from the time zone the first time, then the learner's choice. Each region keeps its own words.
+function regionFromTimeZone() {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  if (/^(Europe|Africa)\//.test(zone)) return "eu";
+  if (/^(Asia|Australia|Pacific|Indian)\//.test(zone)) return "ap";
+  return "us";
+}
+let pair = PAIRS[localStorage.getItem("pair")] ? localStorage.getItem("pair")
+  : ((navigator.language || "").toLowerCase().startsWith("zh") ? "zh-en" : "en-zh");
+let region = ["us", "eu", "ap"].includes(localStorage.getItem("region")) ? localStorage.getItem("region") : regionFromTimeZone();
+
+const TEXT = {
+  en: {step1: "Sign in", step2: "My words", step3: "Practice", welcome: "Order a coffee in Chinese",
+    serverBusy: "Lots of people are practising right now, one moment…",
+    signinHint: "Your partner speaks only with words you know.",
+    pairLabel: "I speak → I'm learning", regionLabel: "Practice server", regionNote: "Each server keeps its own word list.",
+    us: "Americas", eu: "Europe & Africa", ap: "Asia & Pacific", forPrototype: "or try as a guest",
+    google: "Continue with Google", github: "Continue with GitHub", perDay: "{n} lines a day",
+    guestTrial: "Guest: {n} lines a day; anyone using the same name shares its words.",
+    guestSignIn: " Sign in for {m} a day and a private list.",
+    signedIn: "Signed in as {name}", signOut: "Sign out", logIn: "Log in",
+    nameLabel: "Practice name", nameRule: "Letters, numbers, - or _", start: "Start", wordsTitle: "Words you know",
+    wordsHint: "Paste a word list or any text you've studied, or upload a .txt.",
+    addWords: "Add these words", upload: "Upload .txt", goPractice: "Go practise →", startScene: "Start the scene",
+    startAgain: "Start again", readAloud: "Read {name}'s lines aloud",
+    legend: "= a new word · tap ＋ to save it",
+    say: "Say", sayHolder: "Type what you say to {name}…", greet: "Press \"Start the scene\" and {name} will greet you.",
+    saving: "Saving…", signinFail: "Could not sign in: ", nothing: "Nothing to add yet: paste or upload some text.",
+    added: "Added {added} new (you now know {total} words and phrases).", saveFail: "Could not save: ",
+    noWords: "No words yet. Add some so {name} knows what you know.", loadFail: "Could not load your words: ",
+    addTitle: "Add to my words", addFail: "Could not add: ", wrong: "Something went wrong: ",
+    waking: "Waking the practice server… the GPU sleeps when nobody practises, so the first line can take about 2 minutes.",
+    sceneEnd: "That's the end of this scene. Press Start the scene to go again.", practising: "Practising as {name}",
+    switch: "Switch", place: "At the coffee shop", preview: "Preview", known: "known", newTag: "new",
+    yourWords: "Your words", emptyLog: "Your conversation shows up here."},
+  zh: {step1: "登录", step2: "我的单词", step3: "练习", welcome: "用英语点一杯咖啡",
+    serverBusy: "现在练习的人很多，请稍等…",
+    signinHint: "对话伙伴只用你认识的词和你说话。",
+    pairLabel: "我的母语 → 我在学", regionLabel: "练习服务器", regionNote: "每个服务器分别保存你的单词。",
+    us: "美洲", eu: "欧洲和非洲", ap: "亚太", forPrototype: "或以访客身份试用",
+    google: "用 Google 登录", github: "用 GitHub 登录", perDay: "每天 {n} 句",
+    guestTrial: "访客：每天 {n} 句；同名的人共用单词表。",
+    guestSignIn: "登录后每天 {m} 句，单词表只属于你。",
+    signedIn: "已登录：{name}", signOut: "退出登录", logIn: "登录",
+    nameLabel: "练习名", nameRule: "字母、数字、- 或 _", start: "开始", wordsTitle: "你认识的单词",
+    wordsHint: "粘贴单词表或学过的文字，或上传 .txt 文件。",
+    addWords: "添加这些单词", upload: "上传 .txt", goPractice: "去练习 →", startScene: "开始场景",
+    startAgain: "重新开始", readAloud: "朗读{name}的话",
+    legend: "= 生词 · 点 ＋ 加入我的单词",
+    say: "说", sayHolder: "输入你想对{name}说的话…", greet: "点击“开始场景”，{name}会和你打招呼。",
+    saving: "保存中…", signinFail: "登录失败：", nothing: "还没有内容：请粘贴或上传文字。",
+    added: "新增 {added} 个（你现在认识 {total} 个单词和短语）。", saveFail: "保存失败：",
+    noWords: "还没有单词。添加一些，让{name}知道你认识什么。", loadFail: "无法加载你的单词：",
+    addTitle: "加入我的单词", addFail: "添加失败：", wrong: "出错了：",
+    waking: "正在唤醒练习服务器……没人练习时 GPU 会休眠，第一句可能需要约 2 分钟。",
+    sceneEnd: "这个场景结束了。点击“开始场景”再来一次。", practising: "练习者：{name}", switch: "切换",
+    place: "在咖啡店", preview: "示例", known: "认识", newTag: "生词", yourWords: "你的单词", emptyLog: "对话会显示在这里。"},
+};
+function t(key, values = {}) {
+  let text = TEXT[PAIRS[pair].ui][key];
+  for (const [name, value] of Object.entries({name: PAIRS[pair].partner, ...values})) text = text.replaceAll(`{${name}}`, value);
+  return text;
+}
+function applyTexts() {
+  document.documentElement.lang = PAIRS[pair].ui === "zh" ? "zh-CN" : "en";
+  for (const node of document.querySelectorAll("[data-t]")) node.textContent = t(node.dataset.t);
+  for (const option of $("region").options) option.textContent = t(option.value);
+  for (const node of document.querySelectorAll(".pname")) node.textContent = PAIRS[pair].partner;
+  $("pair").value = pair; $("region").value = region;
+  $("pair").sync?.();
+  $("line").placeholder = t("sayHolder"); $("material").placeholder = PAIRS[pair].example;
+  $("name").title = t("nameRule"); $("demoTyping").dataset.holder = t("sayHolder"); $("log").dataset.empty = t("emptyLog");
+  $("legendWord").textContent = DEMO[pair][0].words.find(([, known]) => !known)[0];   // a real new word from the scene
+  if (!conversation.length) { $("bubble").classList.add("waiting"); $("bubble").textContent = t("greet"); }
+  renderWho(); renderAuth();
+}
+function renderAuth() {
+  const on = authInfo.providers || [], allow = authInfo.allowance;
+  for (const p of ["google", "github"]) {
+    $(p).hidden = !on.includes(p) || !!account;
+    $(p + "Note").textContent = allow ? t("perDay", {n: allow.signed_in}) : "";
+  }
+  $("orGuest").hidden = !on.length || !!account;
+  $("nameForm").hidden = !!account;
+  $("guestNote").textContent = allow ? t("guestTrial", {n: allow.guest}) + (on.length ? t("guestSignIn", {m: allow.signed_in}) : "") : "";
+}
+// A signed-in learner's word list is created on first use (not at page load, which would wake the GPU for nothing).
+async function ensureLearner() {
+  if (account && !created) { await api("POST", "/learners", {learner_id: learner}); created = true; }
+}
+// The open list of a native <select> is drawn by the browser/OS and can't be styled, so each picker gets a styled
+// button + listbox in the page's look. The real <select> stays (hidden) and keeps the value: choosing an option sets
+// it and fires its normal "change" event, so the handlers below are unchanged.
+function fancySelect(select) {
+  const box = document.createElement("div"), button = document.createElement("button"), list = document.createElement("ul");
+  box.className = "dd"; button.type = "button"; button.className = "dd-btn";
+  button.setAttribute("aria-haspopup", "listbox"); button.setAttribute("aria-expanded", "false");
+  list.className = "dd-list"; list.setAttribute("role", "listbox"); list.tabIndex = -1; list.hidden = true;
+  list.id = select.id + "List"; button.setAttribute("aria-controls", list.id);
+  select.after(box); box.append(button, list); select.classList.add("dd-native"); select.tabIndex = -1;
+  let active = 0;
+  const items = () => [...list.children];
+  const mark = i => { active = (i + items().length) % items().length;
+    items().forEach((li, n) => li.classList.toggle("on", n === active));
+    list.setAttribute("aria-activedescendant", items()[active].id); items()[active].scrollIntoView({block: "nearest"}); };
+  const close = focus => { list.hidden = true; button.setAttribute("aria-expanded", "false"); if (focus) button.focus(); };
+  const open = () => { list.hidden = false; button.setAttribute("aria-expanded", "true"); mark(select.selectedIndex); list.focus(); };
+  const choose = i => { close(true); if (select.selectedIndex !== i) { select.selectedIndex = i;
+    select.dispatchEvent(new Event("change")); } select.sync(); };
+  select.sync = () => {
+    const label = select.closest("label")?.querySelector("span")?.textContent || "";
+    button.textContent = select.options[select.selectedIndex]?.textContent || "";
+    button.setAttribute("aria-label", `${label}: ${button.textContent}`);
+    list.replaceChildren(...[...select.options].map((option, n) => {
+      const li = document.createElement("li");
+      li.id = `${list.id}-${n}`; li.setAttribute("role", "option"); li.textContent = option.textContent;
+      li.setAttribute("aria-selected", String(n === select.selectedIndex));
+      li.onmousemove = () => mark(n); li.onclick = () => choose(n);
+      return li;
+    }));
+  };
+  button.onclick = () => list.hidden ? open() : close(true);
+  button.onkeydown = e => { if (["ArrowDown", "ArrowUp"].includes(e.key)) { e.preventDefault(); open(); } };
+  list.onkeydown = e => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); mark(active + (e.key === "ArrowDown" ? 1 : -1)); }
+    else if (e.key === "Home" || e.key === "End") { e.preventDefault(); mark(e.key === "Home" ? 0 : -1); }
+    else if (e.key === "Enter" || e.key === " ") { e.preventDefault(); choose(active); }
+    else if (e.key === "Escape") { e.preventDefault(); close(true); }
+    else if (e.key === "Tab") close(false);
+  };
+  document.addEventListener("pointerdown", e => { if (!box.contains(e.target)) close(false); });
+  select.sync();
+}
+fancySelect($("pair"));          // the region picker is hidden (automatic), so it needs no styled list
+
+$("pair").onchange = () => {
+  pair = $("pair").value; localStorage.setItem("pair", pair);
+  conversation = []; $("log").replaceChildren(); applyTexts(); startDemo();
+};
+$("region").onchange = async () => {
+  region = $("region").value; localStorage.setItem("region", region); awake = false;
+  if (learner) await api("POST", "/learners", {learner_id: learner}).catch(() => {});   // same name, new region
+};
+
+const RETRY_ON = [429, 502, 503];   // busy (the server's admission control) or a front-door hiccup
+async function api(method, path, body, onRetry) {
+  let answer;
+  for (let tries = 0; ; tries++) {
+    answer = await fetch("/api" + path, {
+      method, headers: {"Content-Type": "application/json", "X-Scene-Region": region}, body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    if (!RETRY_ON.includes(answer.status) || tries === 8) break;
+    // A long Retry-After is the site's rate limit or a daily allowance, not a busy moment: say so instead of retrying.
+    if (answer.status === 429 && Number(answer.headers.get("Retry-After")) > 5) break;
+    if (onRetry) onRetry();
+    // Retry n waits 0.3 s doubling up to 2 s, ±20% so learners spread out (the same schedule as bench/run.py retry_pause).
+    const pause = Math.min(2.0, 0.3 * 2 ** tries) * (0.8 + Math.random() * 0.4);
+    await new Promise((done) => setTimeout(done, pause * 1000));
+  }
+  const data = await answer.json().catch(() => ({}));
+  if (!answer.ok) throw new Error(typeof data.detail === "string" ? data.detail : `the server answered ${answer.status}`);
+  return data;
+}
+
+function plainWords(text) {
+  return (text.toLowerCase().replace(/[\u2018\u2019]/g, "'").match(/[a-z']+/g) || []).filter((w) => /[a-z]/.test(w));
+}
+
+let practiceBusy = false;
+function show(step) {
+  for (const id of ["signin", "words", "practice"]) $(id).hidden = id !== step;
+  for (const b of document.querySelectorAll(".steps button")) {
+    b.setAttribute("aria-current", String(b.dataset.step === step));
+    b.disabled = b.dataset.step !== "signin" && !learner;
+  }
+  $("layout").dataset.step = step;
+  // One animated face: on the practice stage in step 3, in the preview otherwise.
+  const host = step === "practice" ? $("practiceStage") : $("demoStage");
+  if ($("faceStage").parentNode !== host) {
+    host.insertBefore($("faceStage"), host.querySelector(".caption"));
+    face("setTalking", false); face("wait", step === "practice" && practiceBusy);
+  }
+  wakeDemo();
+  if (step === "words") loadKnown();
+}
+
+function renderWho() {
+  const who = $("who");
+  who.textContent = !learner ? "" : account ? t("signedIn", {name: account.name}) : t("practising", {name: learner});
+  if (learner) {
+    const out = document.createElement("button");
+    out.className = "btn quiet"; out.textContent = t(account ? "signOut" : "switch");
+    out.onclick = account
+      ? async () => { await fetch("/auth/logout", {method: "POST"}).catch(() => {}); location.replace("/"); }
+      : () => { localStorage.removeItem("learner"); learner = ""; renderWho(); show("signin"); };
+    who.append(out);
+  }
+  if (!account) who.append(logInButton());
+}
+
+// Top-right "Log in": a small menu of the providers that are on (same look as the pickers); with none on yet, it
+// takes the visitor to the sign-in step.
+function logInButton() {
+  const box = document.createElement("div"), button = document.createElement("button"), menu = document.createElement("ul");
+  box.className = "dd login"; button.type = "button"; button.className = "btn login-btn"; button.textContent = t("logIn");
+  const providers = (authInfo.providers || []).filter(name => $(name));
+  if (!providers.length) { button.onclick = () => show("signin"); box.append(button); return box; }
+  button.setAttribute("aria-haspopup", "menu"); button.setAttribute("aria-expanded", "false");
+  menu.className = "dd-list"; menu.setAttribute("role", "menu"); menu.hidden = true;
+  for (const name of providers) {
+    const li = document.createElement("li"), link = $(name).cloneNode(true);
+    li.setAttribute("role", "none"); link.removeAttribute("id"); link.hidden = false; link.setAttribute("role", "menuitem");
+    link.querySelector("small")?.remove();
+    li.append(link); menu.append(li);
+  }
+  const toggle = open => { menu.hidden = !open; button.setAttribute("aria-expanded", String(open));
+    if (open) menu.querySelector("a")?.focus(); };
+  button.onclick = () => toggle(menu.hidden);
+  menu.onkeydown = e => { if (e.key === "Escape") { toggle(false); button.focus(); } };
+  document.addEventListener("pointerdown", e => { if (!box.contains(e.target)) toggle(false); });
+  box.append(button, menu);
+  return box;
+}
+
+$("nameForm").onsubmit = async (event) => {
+  event.preventDefault();
+  const name = $("name").value.trim();
+  $("signinMsg").textContent = t("saving"); $("signinMsg").className = "msg";
+  try {
+    await api("POST", "/learners", {learner_id: name});
+    learner = name; localStorage.setItem("learner", name);
+    $("signinMsg").textContent = ""; renderWho(); show("words");
+  } catch (e) { $("signinMsg").textContent = t("signinFail") + e.message; $("signinMsg").className = "msg bad"; }
+};
+
+function entriesFrom(text) {
+  const found = new Set();
+  if (PAIRS[pair].voice === "zh-CN") {
+    // Chinese has no spaces to split on here: each short line goes as one entry, and the server splits it into words.
+    for (const line of text.split(/\r?\n|[。！？；;.!?]/)) if (line.trim()) found.add(line.trim().slice(0, 100));
+    return [...found].slice(0, 5000);
+  }
+  for (const line of text.split(/\r?\n|[.!?;]/)) {
+    const words = plainWords(line);
+    if (words.length >= 2 && words.length <= 4) found.add(words.join(" "));
+    for (const w of words) found.add(w);
+  }
+  return [...found].filter((e) => e.length <= 100).slice(0, 5000);
+}
+
+async function addEntries(entries) {
+  await ensureLearner();
+  return api("POST", `/learners/${encodeURIComponent(learner)}/entries`, {entries});
+}
+
+$("saveWords").onclick = async () => {
+  const entries = entriesFrom($("material").value);
+  if (!entries.length) { $("wordsMsg").textContent = t("nothing"); return; }
+  $("wordsMsg").textContent = t("saving"); $("wordsMsg").className = "msg";
+  try {
+    const result = await addEntries(entries);
+    $("wordsMsg").textContent = t("added", {added: result.added, total: result.total});
+    $("material").value = ""; loadKnown();
+  } catch (e) { $("wordsMsg").textContent = t("saveFail") + e.message; $("wordsMsg").className = "msg bad"; }
+};
+
+$("file").onchange = async () => {
+  const file = $("file").files[0];
+  if (file) $("material").value = (await file.text()).slice(0, 200000);
+  $("file").value = "";
+};
+// The upload label acts as a button from the keyboard too.
+$("file").labels[0].onkeydown = (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); $("file").click(); } };
+
+async function loadKnown() {
+  try {
+    await ensureLearner();
+    const {entries} = await api("GET", `/learners/${encodeURIComponent(learner)}/entries`);
+    const box = $("known"); box.replaceChildren();
+    for (const e of entries) { const c = document.createElement("span"); c.className = "chip"; c.textContent = e; box.append(c); }
+    $("knownCount").textContent = String(entries.length);
+    if (!entries.length) $("wordsMsg").textContent = t("noWords");
+  } catch (e) { $("wordsMsg").textContent = t("loadFail") + e.message; $("wordsMsg").className = "msg bad"; }
+}
+
+$("toPractice").onclick = () => show("practice");
+for (const b of document.querySelectorAll(".steps button")) b.onclick = () => show(b.dataset.step);
+
+// A partner line with its new words marked, as text nodes only (no HTML from the model ever reaches the page).
+function markedLine(text, newWords) {
+  const fragment = document.createDocumentFragment();
+  // English words match whole words only; a Chinese word matches where its characters appear.
+  const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/'/g, "['\u2019]");
+  const parts = [...new Set(newWords)].sort((a, b) => b.length - a.length)
+    .map((w) => /[a-z]/.test(w) ? `(?<![A-Za-z'\u2019])${escape(w)}(?![A-Za-z'\u2019])` : escape(w.replace(/ /g, "")));
+  let last = 0;
+  for (const m of parts.length ? text.matchAll(new RegExp(parts.join("|"), "gi")) : []) {
+    fragment.append(text.slice(last, m.index));
+    const mark = document.createElement("mark"); mark.className = "new"; mark.textContent = m[0];
+    fragment.append(mark); last = m.index + m[0].length;
+  }
+  fragment.append(text.slice(last));
+  return fragment;
+}
+
+function addToLog(who, text, extra) {
+  const item = document.createElement("div");
+  item.className = "said " + who;
+  if (who === "partner") item.append(markedLine(text, extra.newWords)); else item.textContent = text;
+  if (who === "partner") {
+    if (extra.newWords.length) {
+      const adds = document.createElement("div"); adds.className = "adds";
+      for (const w of extra.newWords) {
+        const b = document.createElement("button"); b.textContent = "＋ " + w; b.title = t("addTitle"); b.dataset.tag = t("newTag");
+        b.onclick = async () => {
+          if (b.classList.contains("done")) return;
+          try { await addEntries([w]); b.textContent = "✓ " + w; b.classList.add("done"); }
+          catch (e) { $("practiceMsg").textContent = t("addFail") + e.message; }
+        };
+        adds.append(b);
+      }
+      item.append(adds);
+    }
+    const meta = document.createElement("span"); meta.className = "meta";
+    meta.textContent = `${extra.ms} ms` + (extra.source === "race" ? "" : ` · ${extra.source}`);
+    item.append(meta);
+  }
+  $("log").append(item); $("log").scrollTop = $("log").scrollHeight;
+  if (narrow.matches) item.scrollIntoView({block: "nearest"});   // phones: the page scrolls, not the log
+}
+const narrow = matchMedia("(max-width: 899px)");
+
+// The animated face (the module script at the end sets window.partnerFace); without it, the still picture.
+function face(how, ...args) {
+  try { if (window.partnerFace) window.partnerFace[how](...args); } catch (e) { console.warn("face:", e); }
+}
+
+function miaSays(text, newWords) {
+  const bubble = $("bubble");
+  bubble.classList.remove("waiting"); bubble.replaceChildren(markedLine(text, newWords));
+  $("mia").classList.add("talking");
+  const quiet = () => $("mia").classList.remove("talking");
+  if ($("speak").checked && "speechSynthesis" in window) {
+    const say = new SpeechSynthesisUtterance(text); say.lang = PAIRS[pair].voice; say.rate = 0.9; say.onend = quiet;
+    face("speak", text, say);
+    speechSynthesis.cancel(); speechSynthesis.speak(say);
+  } else { setTimeout(quiet, Math.min(3000, 250 + text.length * 45)); face("speak", text, null); }
+}
+
+function busy(on, note) {
+  practiceBusy = on;
+  face("wait", on);
+  $("line").disabled = on; $("send").disabled = on; $("start").disabled = on;
+  if (note !== undefined) { $("bubble").classList.add("waiting"); $("bubble").textContent = note; }
+}
+
+async function partnerTurn() {
+  if (!awake) {
+    busy(true, t("waking"));
+    await api("GET", "/health"); awake = true;
+  }
+  await ensureLearner();
+  busy(true, "…");
+  const started = performance.now();
+  const turn = await api("POST", "/talk", {learner_id: learner, scene_id: PAIRS[pair].scene, conversation},
+                         () => busy(true, t("serverBusy")));
+  const ms = Math.round(performance.now() - started);
+  conversation.push({who: "partner", text: turn.line});
+  addToLog("partner", turn.line, {newWords: turn.new_words, ms, source: turn.source});
+  miaSays(turn.line, turn.new_words);
+}
+
+async function safely(work) {
+  $("practiceMsg").textContent = ""; $("practiceMsg").className = "msg";
+  try { await work(); }
+  catch (e) { $("practiceMsg").textContent = t("wrong") + e.message; $("practiceMsg").className = "msg bad"; }
+  finally {
+    busy(false);
+    const full = conversation.length >= MAX_TURNS - 1;
+    $("line").disabled = full || !conversation.length; $("send").disabled = $("line").disabled;
+    if (full) $("practiceMsg").textContent = t("sceneEnd");
+    if (!$("line").disabled) $("line").focus();
+  }
+}
+
+$("start").onclick = () => safely(async () => {
+  conversation = []; $("log").replaceChildren(); $("start").textContent = t("startAgain");
+  await partnerTurn();
+});
+
+$("sayForm").onsubmit = (event) => {
+  event.preventDefault();
+  const text = $("line").value.trim();
+  if (!text) return;
+  $("line").value = "";
+  conversation.push({who: "learner", text});
+  addToLog("learner", text, {});
+  safely(partnerTurn);
+};
+
+// ---------- The preview: a scripted conversation in the practised language, no network ----------
+// Each partner line lists the words it uses: [word, known?]. Unknown ones are the "new" words, as in a real turn.
+const DEMO = {
+  "zh-en": [
+    {say: "Hi! Here is your latte.", words: [["hi", true], ["here is your", true], ["latte", false]], reply: "Thank you! How much is it?"},
+    {say: "It's three dollars. Enjoy!", words: [["it's", true], ["three dollars", true], ["enjoy", false]], reply: "Thanks! Bye!"},
+    {say: "Bye! See you soon.", words: [["bye", true], ["see you", true], ["soon", false]]},
+  ],
+  "en-zh": [
+    {say: "你好！这是你的拿铁。", words: [["你好", true], ["这是你的", true], ["拿铁", false]], reply: "谢谢！多少钱？"},
+    {say: "三十块。请慢用！", words: [["三十块", true], ["请慢用", false]], reply: "好的，再见！"},
+    {say: "再见，欢迎再来！", words: [["再见", true], ["欢迎", false], ["再来", true]]},
+  ],
+};
+const DEMO_STOP = Symbol("stop");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let demoRun = 0;
+const demoWaiters = new Set();
+function wakeDemo() { for (const go of demoWaiters) go(); demoWaiters.clear(); }
+function demoCanRun() { return !document.hidden && !reducedMotion.matches && $("demo").offsetParent !== null; }
+function demoHasFace() { return $("faceStage").parentNode === $("demoStage"); }
+// Wait ms, then (paused while the tab is hidden, the preview is off screen or motion is reduced) go on, or stop if restarted.
+async function demoSleep(ms, run) {
+  await new Promise((done) => setTimeout(done, ms));
+  while (run === demoRun && !demoCanRun()) await new Promise((go) => demoWaiters.add(go));
+  if (run !== demoRun) throw DEMO_STOP;
+}
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+// Phones show a short strip: only the newest two messages.
+function demoAdd(node) {
+  const chat = $("demoChat");
+  chat.append(node);
+  while (narrow.matches && chat.children.length > 2) chat.firstElementChild.remove();
+}
+function demoPartnerLine(turn, delay = 0) {
+  const bubble = el("div", "said partner");
+  bubble.append(markedLine(turn.say, turn.words.filter(([, known]) => !known).map(([w]) => w)));
+  const chips = el("div", "wchips");
+  turn.words.forEach(([w, known], i) => {
+    const chip = el("span", "wchip " + (known ? "known" : "new"), w);
+    chip.append(el("em", "", t(known ? "known" : "newTag")));
+    chip.style.animationDelay = `${delay + i * 0.18}s`;
+    chips.append(chip);
+  });
+  bubble.append(chips);
+  return bubble;
+}
+async function runDemo(run) {
+  const chat = $("demoChat"), typing = $("demoTyping"), script = DEMO[pair];
+  chat.replaceChildren(); typing.textContent = "";
+  if (reducedMotion.matches) {   // a still picture of one exchange
+    chat.append(demoPartnerLine(script[0]), el("div", "said learner", script[0].reply));
+    return;
+  }
+  for (;;) {
+    chat.replaceChildren();
+    for (const turn of script) {
+      if (demoHasFace()) face("wait", true);
+      const dots = el("div", "said partner dots"); dots.append(el("i"), el("i"), el("i"));
+      demoAdd(dots);
+      await demoSleep(1000, run);
+      dots.remove();
+      if (demoHasFace()) { face("wait", false); face("speak", turn.say, null); } else $("demoStill").classList.add("talking");
+      // The line appears word by word (character by character in Chinese), then its words get their labels.
+      const pieces = pair === "en-zh" ? [...turn.say] : turn.say.split(/(?<= )/);
+      const bubble = el("div", "said partner"); demoAdd(bubble);
+      for (let i = 1; i <= pieces.length; i++) { bubble.textContent = pieces.slice(0, i).join(""); await demoSleep(pair === "en-zh" ? 150 : 260, run); }
+      $("demoStill").classList.remove("talking");
+      bubble.replaceWith(demoPartnerLine(turn));
+      await demoSleep(1800, run);
+      if (!turn.reply) break;
+      const letters = [...turn.reply];
+      for (let i = 1; i <= letters.length; i++) { typing.textContent = letters.slice(0, i).join(""); await demoSleep(pair === "en-zh" ? 140 : 55, run); }
+      await demoSleep(400, run);
+      typing.textContent = "";
+      demoAdd(el("div", "said learner", turn.reply));
+      await demoSleep(900, run);
+    }
+    await demoSleep(3200, run);
+  }
+}
+function startDemo() {
+  demoRun++; wakeDemo();
+  runDemo(demoRun).catch((e) => { if (e !== DEMO_STOP) console.warn("preview:", e); });
+}
+document.addEventListener("visibilitychange", wakeDemo);
+addEventListener("resize", wakeDemo);
+reducedMotion.addEventListener?.("change", startDemo);
+
+applyTexts();
+show(learner ? "practice" : "signin");
+startDemo();
+
+// Who is signed in and which sign-in buttons exist (a site without sign-in answers 404 here: guests only).
+(async () => {
+  try {
+    const answer = await fetch("/auth/me");
+    if (answer.ok) authInfo = await answer.json();
+  } catch (e) { /* guests only */ }
+  account = authInfo.account || null;
+  if (account) learner = account.learner_id;
+  applyTexts();
+  const justSignedIn = location.hash === "#words";
+  if (justSignedIn) history.replaceState(null, "", "/");
+  if (account) show(justSignedIn ? "words" : "practice");
+})();
+</script>
+<script type="module">
+// The partner's animated face (source: web/face_src/entry.ts). Any failure (art folder missing, no WebGL…) leaves the
+// page exactly as before; with reduced motion or a slow device it shows the still picture.
+try {
+  const {startPartnerFace} = await import("/face/face.js");
+  window.partnerFace = await startPartnerFace(document.getElementById("faceStage"),
+    {root: "/art/companions", face: "girl", background: "/art/stage/backgrounds/coffee_shop.webp"});
+} catch (problem) { console.info("partner face off:", problem && problem.message); }
+</script>
+</body>
+</html>
