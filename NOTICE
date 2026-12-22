@@ -1,0 +1,26 @@
+Third-party software and data used by scene-practice
+====================================================
+
+On the server (scene_practice/material.py: which words in a learner's study material are real words)
+
+  wordfreq 3.1.1 - https://github.com/rspeer/wordfreq
+    Code: Apache License 2.0. Copyright 2022 Robyn Speer.
+    Data: Creative Commons Attribution-ShareAlike 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+    The word lists are built from: Google Books Ngrams (http://books.google.com/ngrams); the Leeds Internet Corpus
+    (University of Leeds Centre for Translation Studies); Wikipedia (http://www.wikipedia.org); ParaCrawl
+    (https://paracrawl.eu); OPUS OpenSubtitles 2018 (http://opus.nlpl.eu/OpenSubtitles.php), from the OpenSubtitles
+    project (http://www.opensubtitles.org/); the SUBTLEX word lists (SUBTLEX-US, SUBTLEX-UK, SUBTLEX-CH, SUBTLEX-DE,
+    SUBTLEX-NL) by Marc Brysbaert et al., freely available at http://crr.ugent.be/programs-data/subtitle-frequencies;
+    and word counts from the Twitter streaming API.
+    Citation: Robyn Speer. (2022). rspeer/wordfreq: v3.0 (v3.0.2). Zenodo. https://doi.org/10.5281/zenodo.7199437
+
+  jieba 0.42.1 (already used to split Chinese) - MIT License.
+
+In the learner's browser (web/static/index.html, Plan step; downloaded from cdn.jsdelivr.net only when a learner
+picks a PDF or a photo; the file never leaves the device, only its text is sent)
+
+  pdf.js (pdfjs-dist 6.5.438) - https://github.com/mozilla/pdf.js - Apache License 2.0, Mozilla Foundation.
+  Tesseract.js 7.0.0 and tesseract.js-core 7.0.0 - https://github.com/naptha/tesseract.js - Apache License 2.0.
+  Tesseract OCR models (eng, chi_sim; 4.0.0_best_int) via @tesseract.js-data/eng 1.0.0 and
+  @tesseract.js-data/chi_sim 1.0.0 (MIT packaging): integer versions of the models in
+  https://github.com/tesseract-ocr/tessdata_best, Apache License 2.0.

@@ -4,8 +4,15 @@ app.py - the web API.
     POST /learners                     {"learner_id"}                         create a learner (idempotent)
     POST /learners/{id}/entries        {"entries": ["coffee", "here you go"]} add known words or phrases
     GET  /learners/{id}/entries                                               the learner's dictionary
+    POST /learners/{id}/material       {"text", "scene_id"}  study material -> the words to learn (its "syllabus");
+                                       replaces the learner's targets. The text is read, never stored nor sent on.
+    GET  /learners/{id}/targets                                               the words the learner is learning now
+    POST /learners/{id}/targets        {"keep": [...]}  keeps only these of the current targets (the page's "x")
+    GET  /scenes                                                              the scenes: id, language, place, partner
     POST /talk                         {"learner_id", "scene_id", "conversation": [{"who", "text"}]}
-                                       -> the partner's next line, its new words and the race report
+                                       -> the partner's next line, its new words (and which are targets), the
+                                          targets the learner just used (now known), whether the scene ended,
+                                          and the race report
     GET  /model-metrics                                                       vLLM's counters (Prometheus text)
     GET  /health                                                              the only route without the token
 
@@ -26,7 +33,8 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.responses import PlainTextResponse
 from pydantic import BaseModel, Field
 
-from scene_practice.dictionary import Dictionary, UnknownLearner, open_dictionary
+from scene_practice.dictionary import MAX_TARGETS, Dictionary, UnknownLearner, learn, open_dictionary
+from scene_practice.material import MAX_MATERIAL_CHARACTERS, MAX_TARGETS as SYLLABUS_WORDS, syllabus_of
 from scene_practice.model import Model, VllmModel
 from scene_practice.race import RaceSettings, Turn, prompt_for, race
 from scene_practice.rules import stage_of
@@ -46,6 +54,15 @@ class NewLearner(BaseModel):
 
 class Entries(BaseModel):
     entries: list[Annotated[str, Field(max_length=100)]] = Field(max_length=5000)
+
+
+class Material(BaseModel):
+    text: str = Field(min_length=1, max_length=MAX_MATERIAL_CHARACTERS)
+    scene_id: str = Field(pattern=r"^[a-z0-9_]{1,40}$")
+
+
+class Keep(BaseModel):
+    keep: list[Annotated[str, Field(max_length=100)]] = Field(max_length=MAX_TARGETS)
 
 
 class Said(BaseModel):
@@ -150,6 +167,57 @@ def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: st
         except ValueError as problem:
             raise HTTPException(422, str(problem)) from None
 
+    @app.get("/scenes", dependencies=guarded)
+    def scenes() -> dict:
+        found = []
+        for path in sorted(scenes_dir.glob("*.json")):
+            try:
+                scene = load_scene(scenes_dir, path.stem)
+            except (FileNotFoundError, ValueError):
+                continue                    # a bad scene file is left out, never shown
+            found.append({"id": scene.id, "language": scene.language, "place": scene.place,
+                          "partner_name": scene.partner_name, "situation": scene.situation})
+        return {"scenes": found}
+
+    @app.post("/learners/{learner_id}/material", dependencies=guarded)
+    def material(learner_id: str, body: Material) -> dict:
+        """Only single real words come out of the material (material.py); they replace the learner's targets."""
+        try:
+            scene = load_scene(scenes_dir, body.scene_id)
+            known = dictionary.entries(learner_id)
+            plan = syllabus_of(body.text, scene.language, known, scene.scene_words, SYLLABUS_WORDS)
+            targets = dictionary.set_targets(learner_id, plan.targets)
+        except FileNotFoundError:
+            raise HTTPException(404, "unknown scene") from None
+        except UnknownLearner:
+            raise HTTPException(404, "unknown learner") from None
+        except ValueError as problem:
+            raise HTTPException(422, str(problem)) from None
+        return {"scene_id": scene.id, "targets": targets, "found": plan.found, "real": plan.real,
+                "already_known": plan.known, "dropped": plan.dropped, "known_total": len(known)}
+
+    @app.get("/learners/{learner_id}/targets", dependencies=guarded)
+    def get_targets(learner_id: str) -> dict:
+        try:
+            dictionary.entries(learner_id)          # 404 for an unknown learner
+            return {"targets": dictionary.targets(learner_id)}
+        except UnknownLearner:
+            raise HTTPException(404, "unknown learner") from None
+        except ValueError as problem:
+            raise HTTPException(422, str(problem)) from None
+
+    @app.post("/learners/{learner_id}/targets", dependencies=guarded)
+    def keep_targets(learner_id: str, body: Keep) -> dict:
+        """Only removes: what is kept must already be a target, so nothing new can enter the prompt this way."""
+        try:
+            keep = {" ".join(plain_words(word)) for word in body.keep}
+            current = dictionary.targets(learner_id)
+            return {"targets": dictionary.set_targets(learner_id, [word for word in current if word in keep])}
+        except UnknownLearner:
+            raise HTTPException(404, "unknown learner") from None
+        except ValueError as problem:
+            raise HTTPException(422, str(problem)) from None
+
     @app.post("/talk", dependencies=guarded)
     async def talk(body: TalkRequest) -> dict:
         received = time.monotonic()
@@ -179,16 +247,25 @@ async def partner_turn(model: Model, dictionary: Dictionary, scenes_dir: Path, l
                        conversation: list[dict], settings: RaceSettings = RaceSettings()) -> Turn:
     """The partner's next line for this learner in this scene. The benchmark calls this too, so it measures this path."""
     scene = load_scene(scenes_dir, scene_id)
-    # Off the event loop: with a Modal Dict this read is a network call (a few dozen ms, modal.com/docs/guide/dicts)
-    # and must not hold up the other turns in progress.
-    known = await asyncio.to_thread(dictionary.entries, learner_id)
     if conversation and conversation[-1]["who"] != "learner":
         raise ValueError("the partner speaks after the learner: the last turn must be the learner's")
+    # Off the event loop: with a Modal Dict these reads are network calls (a few dozen ms, modal.com/docs/guide/dicts)
+    # and must not hold up the other turns in progress. Both at once, so a turn waits for one round trip, not two.
+    known, targets = await asyncio.gather(asyncio.to_thread(dictionary.entries, learner_id),
+                                          asyncio.to_thread(dictionary.targets, learner_id))
     stage = stage_of(scene, conversation)
-    # The scope: the learner's dictionary, the scene's own phrases, and what the learner just said.
+    # A target word the learner just used is learned: it moves to their known words before this turn's prompt.
+    learned: set[str] = set()
+    if stage.learner_line and targets:
+        learned, targets = await asyncio.to_thread(learn, dictionary, learner_id, stage.learner_line, targets)
+        known = known | learned
+    # The scope: the learner's dictionary, the scene's own phrases, and what the learner just said. Targets are NOT
+    # in it: they count as new words, within the same allowance.
     scope = make_scope(known | set(scene.scene_words) | set(plain_words(stage.learner_line)))
-    system, user = prompt_for(scene, known, conversation, stage)
-    return await race(model, scene, stage, scope, system, user, settings)
+    system, user = prompt_for(scene, known, conversation, stage, targets)
+    turn = await race(model, scene, stage, scope, system, user, settings, frozenset(targets))
+    turn.learned = sorted(learned)
+    return turn
 
 
 def app_from_env() -> FastAPI:
@@ -201,7 +278,13 @@ def app_from_env() -> FastAPI:
     scenes_dir = Path(os.environ.get("SCENE_SCENES_DIR", Path(__file__).resolve().parent.parent / "scenes"))
     # Experiment switches, all off unless set: SCENE_SHARED_PROMPT=1 (n=3 in one request); SCENE_BUSY_RUNNING=<n>
     # with SCENE_BUSY_ATTEMPTS=<k> (k attempts while vLLM runs n or more requests).
-    settings = RaceSettings(shared_prompt=os.environ.get("SCENE_SHARED_PROMPT") == "1")
+    # SCENE_TEACH_ATTEMPTS / SCENE_TEACH_WAIT_SECONDS: with lesson words, attempts that teach and the extra wait for
+    # one already saying a lesson word (race.py RaceSettings; unset = its defaults).
+    teach = {"teach_attempts": int(os.environ.get("SCENE_TEACH_ATTEMPTS", RaceSettings.teach_attempts)),
+             "teach_wait_seconds": float(os.environ.get("SCENE_TEACH_WAIT_SECONDS", RaceSettings.teach_wait_seconds)),
+             "teach_wait_unsaid": os.environ.get("SCENE_TEACH_WAIT_UNSAID", "1" if RaceSettings.teach_wait_unsaid
+                                                 else "0") == "1"}
+    settings = RaceSettings(shared_prompt=os.environ.get("SCENE_SHARED_PROMPT") == "1", **teach)
     busy = Busy(f"{model_url}/metrics", at=int(os.environ.get("SCENE_BUSY_RUNNING", "0")),
                 attempts=int(os.environ.get("SCENE_BUSY_ATTEMPTS", "2")))
     return create_app(model, dictionary, scenes_dir, os.environ["SCENE_API_TOKEN"], settings=settings,

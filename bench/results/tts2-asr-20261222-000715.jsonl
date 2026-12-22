@@ -1,0 +1,320 @@
+{"candidate": "cosyvoice3", "id": "en01", "lang": "en", "text": "Hello! Here's your coffee. Enjoy!", "asr": "Hello? Here's your coffee. Enjoy!", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en02", "lang": "en", "text": "Oh, your coffee is here. Enjoy!", "asr": "Oh, your coffee is here. Enjoy!", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en03", "lang": "en", "text": "Take care!", "asr": "Take care.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en04", "lang": "en", "text": "My name is Mia.", "asr": "My name is Mia.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en05", "lang": "en", "text": "Hi, how much is it?", "asr": "Hi, how much is it?", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en06", "lang": "en", "text": "Goodbye! See you soon.", "asr": "Goodbye. See you soon.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en07", "lang": "en", "text": "Good evening! Enjoy your coffee.", "asr": "Good evening. Enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en08", "lang": "en", "text": "Goodbye! Have a nice day!", "asr": "Goodbye. Have a nice day.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en09", "lang": "en", "text": "You're welcome! Enjoy your coffee.", "asr": "You're welcome. Enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en10", "lang": "en", "text": "Oh, hi Anna. Is that yours?", "asr": "Oh, hi Anna. Is that yours?", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en11", "lang": "en", "text": "Oh, great! I'm glad you like it.", "asr": "Oh, great! I'm glad you like it.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en12", "lang": "en", "text": "Hi! Enjoy your coffee.", "asr": "Hi, enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en13", "lang": "en", "text": "Oh, good to hear!", "asr": "Oh, good to hear.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en14", "lang": "en", "text": "Yes, here you are.", "asr": "Yes, here you are.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en15", "lang": "en", "text": "You're welcome, see you later!", "asr": "You're welcome. See you later.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en16", "lang": "en", "text": "Oh, I'm sorry, I don't know.", "asr": "Oh, I'm sorry. I don't know.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en17", "lang": "en", "text": "Yes, please add ice.", "asr": "Yes, please add eyes.", "err": 0.25, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en18", "lang": "en", "text": "Oh, sorry. What do you need?", "asr": "Oh, sorry. What do you need?", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en19", "lang": "en", "text": "Oh, no problem. Card, please.", "asr": "Oh, no problem. Card, please.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en20", "lang": "en", "text": "See you!", "asr": "See you!", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en21", "lang": "en", "text": "Oh, sure! Here's your sugar.", "asr": "Oh, sure. Here's your sugar.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en22", "lang": "en", "text": "Thank you!", "asr": "Thank you.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en23", "lang": "en", "text": "I'm a barista, so I work here every day.", "asr": "I'm a barista, so I work here every day.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en24", "lang": "en", "text": "Thank you. Here you go.", "asr": "Thank you. Here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en25", "lang": "en", "text": "Yes, sure. Here's your small tea.", "asr": "Yes, sure. Here's your small tea.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en26", "lang": "en", "text": "Oh, yes, there's milk in it.", "asr": "Oh, yes, there's milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en27", "lang": "en", "text": "Sure, here you go.", "asr": "Sure, here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en28", "lang": "en", "text": "Sure, I can take cash or card.", "asr": "Sure, I can take cash or card.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en29", "lang": "en", "text": "Oh, no problem. Card, then?", "asr": "Oh, no problem. Cut and...", "err": 0.4, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en30", "lang": "en", "text": "I don't know, I prefer coffee.", "asr": "I don't know. I prefer coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en31", "lang": "en", "text": "No, there is no milk in it.", "asr": "No, there is no milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en32", "lang": "en", "text": "Good afternoon! Come back soon.", "asr": "Good afternoon. Come back soon.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en33", "lang": "en", "text": "Yes, sure! Here you are.", "asr": "Yes, sure. Here you are.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en34", "lang": "en", "text": "Oh, great! Here you are. Thanks!", "asr": "Oh, great! Here you are. Thanks.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en35", "lang": "en", "text": "Okay, here you go.", "asr": "Okay, here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en36", "lang": "en", "text": "See you! Have a nice day!", "asr": "So you have a nice day.", "err": 0.16666666666666666, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en37", "lang": "en", "text": "Oh, a large one, please.", "asr": "Oh, a large one, please.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en38", "lang": "en", "text": "Oh, large tea, sure. Here you are. Enjoy!", "asr": "Oh, large T, sure. Here you are. Enjoy.", "err": 0.125, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en39", "lang": "en", "text": "Oh, thanks! Here you go.", "asr": "Oh, thanks. Here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "en40", "lang": "en", "text": "Oh, no milk in it.", "asr": "Oh, no! Mio kinne!", "err": 0.6, "metric": "WER"}
+{"candidate": "cosyvoice3", "id": "zh01", "lang": "zh", "text": "再见！", "asr": "再 见", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh02", "lang": "zh", "text": "拜拜！", "asr": "拜 拜", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh03", "lang": "zh", "text": "再见，欢迎再来！", "asr": "再 见 欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh04", "lang": "zh", "text": "不好意思，我不知道。", "asr": "不 好 意 思 我 不 知 道", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh05", "lang": "zh", "text": "好的。", "asr": "好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh06", "lang": "zh", "text": "没问题！", "asr": "没 问 题", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh07", "lang": "zh", "text": "好的！这是你的咖啡。", "asr": "好 的 这 是 你 的 咖 啡", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh08", "lang": "zh", "text": "好的，给你，请慢用。", "asr": "好 的 给 你 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh09", "lang": "zh", "text": "谢谢！", "asr": "谢 谢", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh10", "lang": "zh", "text": "三十块。", "asr": "三 十 块", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh11", "lang": "zh", "text": "不客气！", "asr": "不 客 气", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh12", "lang": "zh", "text": "我很好，谢谢。你呢？", "asr": "我 很 好 谢 谢 你 呢", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh13", "lang": "zh", "text": "你好！欢迎！", "asr": "你 好 欢 迎", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh14", "lang": "zh", "text": "这是你的拿铁。", "asr": "这 是 你 的 拿 铁", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh15", "lang": "zh", "text": "这是你的茶。", "asr": "这 是 你 的 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh16", "lang": "zh", "text": "给你，请慢用。", "asr": "给 你 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh17", "lang": "zh", "text": "一杯拿铁，好的。", "asr": "一 杯 拿 铁 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh18", "lang": "zh", "text": "你要一杯咖啡吗？", "asr": "你 要 一 杯 咖 啡 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh19", "lang": "zh", "text": "你要牛奶吗？", "asr": "你 要 牛 奶 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh20", "lang": "zh", "text": "你要糖吗？", "asr": "你 要 糖 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh21", "lang": "zh", "text": "还要一点糖吗？", "asr": "还 要 一 点 糖 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh22", "lang": "zh", "text": "好的，一点牛奶。", "asr": "嘿 嘿 好 的 一 点 牛 奶", "err": 0.3333333333333333, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh23", "lang": "zh", "text": "不客气，请慢用！", "asr": "不 客 气 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh24", "lang": "zh", "text": "三十块，谢谢。", "asr": "三 十 块 谢 谢", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh25", "lang": "zh", "text": "对，三十块。", "asr": "对 三 十 块", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh26", "lang": "zh", "text": "哦，好的，没问题。", "asr": "哦 好 的 没 问 题", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh27", "lang": "zh", "text": "冰拿铁，好的！", "asr": "冰 拿 铁 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh28", "lang": "zh", "text": "你要冰的吗？", "asr": "你 要 冰 的 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh29", "lang": "zh", "text": "今天还要茶吗？", "asr": "今 天 还 要 拆 吗", "err": 0.16666666666666666, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh30", "lang": "zh", "text": "你要咖啡还是茶？", "asr": "你 要 咖 啡 还 是 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh31", "lang": "zh", "text": "好的，一杯茶。", "asr": "好 的 第 一 杯 茶 嗯", "err": 0.4, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh32", "lang": "zh", "text": "这是你的冰咖啡。", "asr": "这 是 你 的 冰 咖 啡", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh33", "lang": "zh", "text": "欢迎再来！", "asr": "欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh34", "lang": "zh", "text": "慢走，明天见！", "asr": "慢 走 明 天 见", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh35", "lang": "zh", "text": "下次见！", "asr": "下 次 见", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh36", "lang": "zh", "text": "谢谢！再见！", "asr": "谢 谢 再 见", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh37", "lang": "zh", "text": "哦，对，这是你的。", "asr": "哦 对 这 是 你 的", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh38", "lang": "zh", "text": "不要糖，好的。", "asr": "不 要 糖 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh39", "lang": "zh", "text": "你要一杯牛奶吗？", "asr": "你 要 一 杯 牛 奶 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "cosyvoice3", "id": "zh40", "lang": "zh", "text": "不客气！欢迎再来！", "asr": "不 客 气 欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "en01", "lang": "en", "text": "Hello! Here's your coffee. Enjoy!", "asr": "Hello, here's your coffee, enjoy.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en02", "lang": "en", "text": "Oh, your coffee is here. Enjoy!", "asr": "Oh, your coffee is here. Enjoy.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en03", "lang": "en", "text": "Take care!", "asr": "Take care.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en04", "lang": "en", "text": "My name is Mia.", "asr": "My name is Mia.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en05", "lang": "en", "text": "Hi, how much is it?", "asr": "Hi, how much is it?", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en06", "lang": "en", "text": "Goodbye! See you soon.", "asr": "Goodbye, see you soon.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en07", "lang": "en", "text": "Good evening! Enjoy your coffee.", "asr": "Good evening. Enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en08", "lang": "en", "text": "Goodbye! Have a nice day!", "asr": "Goodbye, have a nice day.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en09", "lang": "en", "text": "You're welcome! Enjoy your coffee.", "asr": "You're welcome. Enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en10", "lang": "en", "text": "Oh, hi Anna. Is that yours?", "asr": "Oh, hi, Anna. Is that yours?", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en11", "lang": "en", "text": "Oh, great! I'm glad you like it.", "asr": "Oh great, I'm glad you like it.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en12", "lang": "en", "text": "Hi! Enjoy your coffee.", "asr": "Hi, enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en13", "lang": "en", "text": "Oh, good to hear!", "asr": "Oh, good to hear.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en14", "lang": "en", "text": "Yes, here you are.", "asr": "Yes, here you are.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en15", "lang": "en", "text": "You're welcome, see you later!", "asr": "You're welcome. See you later.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en16", "lang": "en", "text": "Oh, I'm sorry, I don't know.", "asr": "Oh, I'm sorry, I don't know.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en17", "lang": "en", "text": "Yes, please add ice.", "asr": "Yes, please add ice.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en18", "lang": "en", "text": "Oh, sorry. What do you need?", "asr": "Oh sorry, what do you need?", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en19", "lang": "en", "text": "Oh, no problem. Card, please.", "asr": "Oh no problem, card please.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en20", "lang": "en", "text": "See you!", "asr": "See you!", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en21", "lang": "en", "text": "Oh, sure! Here's your sugar.", "asr": "Oh sure, here's your sugar.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en22", "lang": "en", "text": "Thank you!", "asr": "Thank you.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en23", "lang": "en", "text": "I'm a barista, so I work here every day.", "asr": "I'm a barista, so I work here every day.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en24", "lang": "en", "text": "Thank you. Here you go.", "asr": "Thank you. Here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en25", "lang": "en", "text": "Yes, sure. Here's your small tea.", "asr": "Yes, sure. Here's your small tea.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en26", "lang": "en", "text": "Oh, yes, there's milk in it.", "asr": "Oh yes, there's milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en27", "lang": "en", "text": "Sure, here you go.", "asr": "Sure, here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en28", "lang": "en", "text": "Sure, I can take cash or card.", "asr": "Sure, I can take cash or card.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en29", "lang": "en", "text": "Oh, no problem. Card, then?", "asr": "Oh, no problem. Card then.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en30", "lang": "en", "text": "I don't know, I prefer coffee.", "asr": "I don't know. I prefer coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en31", "lang": "en", "text": "No, there is no milk in it.", "asr": "No, there is no milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en32", "lang": "en", "text": "Good afternoon! Come back soon.", "asr": "Good afternoon. Come back soon.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en33", "lang": "en", "text": "Yes, sure! Here you are.", "asr": "Yes, sure, here you are.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en34", "lang": "en", "text": "Oh, great! Here you are. Thanks!", "asr": "Oh great, here you are, thanks.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en35", "lang": "en", "text": "Okay, here you go.", "asr": "Okay, here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en36", "lang": "en", "text": "See you! Have a nice day!", "asr": "See you, have a nice day.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en37", "lang": "en", "text": "Oh, a large one, please.", "asr": "Oh, a large one, please.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en38", "lang": "en", "text": "Oh, large tea, sure. Here you are. Enjoy!", "asr": "Oh large T, sure, here you are, enjoy.", "err": 0.125, "metric": "WER"}
+{"candidate": "kokoro", "id": "en39", "lang": "en", "text": "Oh, thanks! Here you go.", "asr": "Oh, thanks. Here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "en40", "lang": "en", "text": "Oh, no milk in it.", "asr": "Oh, no milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "kokoro", "id": "zh01", "lang": "zh", "text": "再见！", "asr": "再 见", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh02", "lang": "zh", "text": "拜拜！", "asr": "拜 拜", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh03", "lang": "zh", "text": "再见，欢迎再来！", "asr": "再 见 欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh04", "lang": "zh", "text": "不好意思，我不知道。", "asr": "不 好 意 思 我 不 知 道", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh05", "lang": "zh", "text": "好的。", "asr": "好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh06", "lang": "zh", "text": "没问题！", "asr": "没 问 题", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh07", "lang": "zh", "text": "好的！这是你的咖啡。", "asr": "好 歹 这 是 你 的 咖 啡", "err": 0.125, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh08", "lang": "zh", "text": "好的，给你，请慢用。", "asr": "好 的 给 你 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh09", "lang": "zh", "text": "谢谢！", "asr": "谢 谢 啊", "err": 0.5, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh10", "lang": "zh", "text": "三十块。", "asr": "三 十 块", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh11", "lang": "zh", "text": "不客气！", "asr": "不 客 气", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh12", "lang": "zh", "text": "我很好，谢谢。你呢？", "asr": "我 很 好 谢 谢 你 呢", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh13", "lang": "zh", "text": "你好！欢迎！", "asr": "你 好 欢 迎", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh14", "lang": "zh", "text": "这是你的拿铁。", "asr": "这 是 你 的 拿 铁", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh15", "lang": "zh", "text": "这是你的茶。", "asr": "这 是 你 的 厂", "err": 0.2, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh16", "lang": "zh", "text": "给你，请慢用。", "asr": "给 你 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh17", "lang": "zh", "text": "一杯拿铁，好的。", "asr": "一 杯 拿 铁 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh18", "lang": "zh", "text": "你要一杯咖啡吗？", "asr": "你 要 一 杯 咖 啡 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh19", "lang": "zh", "text": "你要牛奶吗？", "asr": "你 要 牛 奶 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh20", "lang": "zh", "text": "你要糖吗？", "asr": "你 要 糖 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh21", "lang": "zh", "text": "还要一点糖吗？", "asr": "还 要 一 点 糖 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh22", "lang": "zh", "text": "好的，一点牛奶。", "asr": "耗 兑 一 点 牛 奶", "err": 0.3333333333333333, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh23", "lang": "zh", "text": "不客气，请慢用！", "asr": "不 客 气 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh24", "lang": "zh", "text": "三十块，谢谢。", "asr": "三 十 块 谢 谢", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh25", "lang": "zh", "text": "对，三十块。", "asr": "对 三 十 块", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh26", "lang": "zh", "text": "哦，好的，没问题。", "asr": "我 好 的 没 问 题", "err": 0.16666666666666666, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh27", "lang": "zh", "text": "冰拿铁，好的！", "asr": "冰 拿 铁 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh28", "lang": "zh", "text": "你要冰的吗？", "asr": "你 要 兵 的 吗", "err": 0.2, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh29", "lang": "zh", "text": "今天还要茶吗？", "asr": "今 天 还 要 查 吗", "err": 0.16666666666666666, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh30", "lang": "zh", "text": "你要咖啡还是茶？", "asr": "你 要 咖 啡 还 是 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh31", "lang": "zh", "text": "好的，一杯茶。", "asr": "好 的 一 杯 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh32", "lang": "zh", "text": "这是你的冰咖啡。", "asr": "这 是 你 的 冰 咖 啡", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh33", "lang": "zh", "text": "欢迎再来！", "asr": "欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh34", "lang": "zh", "text": "慢走，明天见！", "asr": "慢 走 明 天 见", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh35", "lang": "zh", "text": "下次见！", "asr": "下 次 见", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh36", "lang": "zh", "text": "谢谢！再见！", "asr": "谢 谢 再 见", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh37", "lang": "zh", "text": "哦，对，这是你的。", "asr": "我 对 这 是 你 的", "err": 0.16666666666666666, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh38", "lang": "zh", "text": "不要糖，好的。", "asr": "不 要 躺 好 的", "err": 0.2, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh39", "lang": "zh", "text": "你要一杯牛奶吗？", "asr": "你 要 一 杯 牛 奶 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "kokoro", "id": "zh40", "lang": "zh", "text": "不客气！欢迎再来！", "asr": "不 客 气 欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "en01", "lang": "en", "text": "Hello! Here's your coffee. Enjoy!", "asr": "Hello! Here's your coffee. Enjoy!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en02", "lang": "en", "text": "Oh, your coffee is here. Enjoy!", "asr": "Oh, your coffee is here? Enjoy!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en03", "lang": "en", "text": "Take care!", "asr": "Take care.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en04", "lang": "en", "text": "My name is Mia.", "asr": "My name is Mia.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en05", "lang": "en", "text": "Hi, how much is it?", "asr": "Hi, how much is it?", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en06", "lang": "en", "text": "Goodbye! See you soon.", "asr": "Goodbye. See you soon.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en07", "lang": "en", "text": "Good evening! Enjoy your coffee.", "asr": "Good evening. Enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en08", "lang": "en", "text": "Goodbye! Have a nice day!", "asr": "Goodbye. Have a nice day.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en09", "lang": "en", "text": "You're welcome! Enjoy your coffee.", "asr": "You're welcome. Enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en10", "lang": "en", "text": "Oh, hi Anna. Is that yours?", "asr": "Oh, hi Anna. Is that yours?", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en11", "lang": "en", "text": "Oh, great! I'm glad you like it.", "asr": "Oh, great. I'm glad you like it.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en12", "lang": "en", "text": "Hi! Enjoy your coffee.", "asr": "Hi! Enjoy your coffee!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en13", "lang": "en", "text": "Oh, good to hear!", "asr": "Oh, good to hear.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en14", "lang": "en", "text": "Yes, here you are.", "asr": "Yes, here you are.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en15", "lang": "en", "text": "You're welcome, see you later!", "asr": "You're welcome. See you later.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en16", "lang": "en", "text": "Oh, I'm sorry, I don't know.", "asr": "Oh, I'm sorry. I don't know.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en17", "lang": "en", "text": "Yes, please add ice.", "asr": "Yes, please add ice.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en18", "lang": "en", "text": "Oh, sorry. What do you need?", "asr": "Haha! Oh, sorry. What do you need?", "err": 0.16666666666666666, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en19", "lang": "en", "text": "Oh, no problem. Card, please.", "asr": "Oh, no problem. Card, please.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en20", "lang": "en", "text": "See you!", "asr": "See you!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en21", "lang": "en", "text": "Oh, sure! Here's your sugar.", "asr": "Oh, sir, here's your sugar.", "err": 0.2, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en22", "lang": "en", "text": "Thank you!", "asr": "Thank you.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en23", "lang": "en", "text": "I'm a barista, so I work here every day.", "asr": "I'm a barista, so I work here every day.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en24", "lang": "en", "text": "Thank you. Here you go.", "asr": "Thank you, here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en25", "lang": "en", "text": "Yes, sure. Here's your small tea.", "asr": "Yes, sure. Here's your small tea.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en26", "lang": "en", "text": "Oh, yes, there's milk in it.", "asr": "Oh yes, there's milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en27", "lang": "en", "text": "Sure, here you go.", "asr": "Sir, here you go.", "err": 0.25, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en28", "lang": "en", "text": "Sure, I can take cash or card.", "asr": "Pfft, sure, I can take cash or cards.", "err": 0.2857142857142857, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en29", "lang": "en", "text": "Oh, no problem. Card, then?", "asr": "Oh, no problem. Card, then.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en30", "lang": "en", "text": "I don't know, I prefer coffee.", "asr": "I don't know. I prefer coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en31", "lang": "en", "text": "No, there is no milk in it.", "asr": "No, there is no milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en32", "lang": "en", "text": "Good afternoon! Come back soon.", "asr": "Good afternoon! Come back soon!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en33", "lang": "en", "text": "Yes, sure! Here you are.", "asr": "Yes, sure! Here you are!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en34", "lang": "en", "text": "Oh, great! Here you are. Thanks!", "asr": "Oh great, here you are, thanks!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en35", "lang": "en", "text": "Okay, here you go.", "asr": "Okay, here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en36", "lang": "en", "text": "See you! Have a nice day!", "asr": "See you. Have a nice day.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en37", "lang": "en", "text": "Oh, a large one, please.", "asr": "Oh, a large one, please.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en38", "lang": "en", "text": "Oh, large tea, sure. Here you are. Enjoy!", "asr": "Oh, large T, sir, here you are, enjoy.", "err": 0.25, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en39", "lang": "en", "text": "Oh, thanks! Here you go.", "asr": "Oh, thanks. Here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "en40", "lang": "en", "text": "Oh, no milk in it.", "asr": "Oh, no milk in it?", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fast", "id": "zh01", "lang": "zh", "text": "再见！", "asr": "再 见", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh02", "lang": "zh", "text": "拜拜！", "asr": "拜 拜", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh03", "lang": "zh", "text": "再见，欢迎再来！", "asr": "再 见 欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh04", "lang": "zh", "text": "不好意思，我不知道。", "asr": "不 好 意 思 我 不 知 道", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh05", "lang": "zh", "text": "好的。", "asr": "好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh06", "lang": "zh", "text": "没问题！", "asr": "没 问 题", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh07", "lang": "zh", "text": "好的！这是你的咖啡。", "asr": "好 的 这 是 你 的 咖 啡", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh08", "lang": "zh", "text": "好的，给你，请慢用。", "asr": "好 的 给 你 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh09", "lang": "zh", "text": "谢谢！", "asr": "谢 谢", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh10", "lang": "zh", "text": "三十块。", "asr": "三 十 块", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh11", "lang": "zh", "text": "不客气！", "asr": "不 客 气", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh12", "lang": "zh", "text": "我很好，谢谢。你呢？", "asr": "我 很 好 谢 谢 你 呢", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh13", "lang": "zh", "text": "你好！欢迎！", "asr": "你 好 欢 迎", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh14", "lang": "zh", "text": "这是你的拿铁。", "asr": "这 是 你 的 拿 铁", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh15", "lang": "zh", "text": "这是你的茶。", "asr": "这 是 你 的 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh16", "lang": "zh", "text": "给你，请慢用。", "asr": "给 你 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh17", "lang": "zh", "text": "一杯拿铁，好的。", "asr": "一 杯 拿 铁 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh18", "lang": "zh", "text": "你要一杯咖啡吗？", "asr": "你 要 一 杯 咖 啡 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh19", "lang": "zh", "text": "你要牛奶吗？", "asr": "你 要 牛 奶 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh20", "lang": "zh", "text": "你要糖吗？", "asr": "你 要 糖 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh21", "lang": "zh", "text": "还要一点糖吗？", "asr": "还 有 一 点 糖 吗", "err": 0.16666666666666666, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh22", "lang": "zh", "text": "好的，一点牛奶。", "asr": "好 的 一 点 牛 奶", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh23", "lang": "zh", "text": "不客气，请慢用！", "asr": "不 客 气 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh24", "lang": "zh", "text": "三十块，谢谢。", "asr": "三 十 块 谢 谢", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh25", "lang": "zh", "text": "对，三十块。", "asr": "对 三 十 块", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh26", "lang": "zh", "text": "哦，好的，没问题。", "asr": "哦 好 的 没 问 题", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh27", "lang": "zh", "text": "冰拿铁，好的！", "asr": "低 拿 铁 好 的", "err": 0.2, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh28", "lang": "zh", "text": "你要冰的吗？", "asr": "你 要 冰 的 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh29", "lang": "zh", "text": "今天还要茶吗？", "asr": "今 天 还 要 尝 吗", "err": 0.16666666666666666, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh30", "lang": "zh", "text": "你要咖啡还是茶？", "asr": "你 要 咖 啡 还 是 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh31", "lang": "zh", "text": "好的，一杯茶。", "asr": "好 的 一 杯 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh32", "lang": "zh", "text": "这是你的冰咖啡。", "asr": "这 是 你 的 冰 咖 啡", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh33", "lang": "zh", "text": "欢迎再来！", "asr": "欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh34", "lang": "zh", "text": "慢走，明天见！", "asr": "慢 走 明 天 见", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh35", "lang": "zh", "text": "下次见！", "asr": "下 次 见", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh36", "lang": "zh", "text": "谢谢！再见！", "asr": "谢 谢 再 见", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh37", "lang": "zh", "text": "哦，对，这是你的。", "asr": "哦 对 这 是 你 的", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh38", "lang": "zh", "text": "不要糖，好的。", "asr": "不 要 糖 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh39", "lang": "zh", "text": "你要一杯牛奶吗？", "asr": "你 要 一 杯 牛 奶 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fast", "id": "zh40", "lang": "zh", "text": "不客气！欢迎再来！", "asr": "不 客 气 欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "en01", "lang": "en", "text": "Hello! Here's your coffee. Enjoy!", "asr": "Hello! Here's your coffee. Enjoy!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en02", "lang": "en", "text": "Oh, your coffee is here. Enjoy!", "asr": "Oh, your coffee is here. Enjoy!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en03", "lang": "en", "text": "Take care!", "asr": "Take care.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en04", "lang": "en", "text": "My name is Mia.", "asr": "My name is Mia.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en05", "lang": "en", "text": "Hi, how much is it?", "asr": "Hi, how much is it?", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en06", "lang": "en", "text": "Goodbye! See you soon.", "asr": "Goodbye. See you soon.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en07", "lang": "en", "text": "Good evening! Enjoy your coffee.", "asr": "Good evening. Enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en08", "lang": "en", "text": "Goodbye! Have a nice day!", "asr": "Goodbye. Have a nice day.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en09", "lang": "en", "text": "You're welcome! Enjoy your coffee.", "asr": "You're welcome. Enjoy your coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en10", "lang": "en", "text": "Oh, hi Anna. Is that yours?", "asr": "Oh, hi Anna. Is that yours?", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en11", "lang": "en", "text": "Oh, great! I'm glad you like it.", "asr": "Oh, great. I'm glad you like it.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en12", "lang": "en", "text": "Hi! Enjoy your coffee.", "asr": "Hi! Enjoy your coffee!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en13", "lang": "en", "text": "Oh, good to hear!", "asr": "Oh, good to hear.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en14", "lang": "en", "text": "Yes, here you are.", "asr": "Yes, here you are.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en15", "lang": "en", "text": "You're welcome, see you later!", "asr": "You're welcome. See you later.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en16", "lang": "en", "text": "Oh, I'm sorry, I don't know.", "asr": "Oh, I'm sorry. I don't know.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en17", "lang": "en", "text": "Yes, please add ice.", "asr": "Yes, please add ice.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en18", "lang": "en", "text": "Oh, sorry. What do you need?", "asr": "Oh, sorry. What do you need?", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en19", "lang": "en", "text": "Oh, no problem. Card, please.", "asr": "Oh, no problem. Card, please.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en20", "lang": "en", "text": "See you!", "asr": "See you!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en21", "lang": "en", "text": "Oh, sure! Here's your sugar.", "asr": "Oh, sir! Here, sir Sugar.", "err": 0.6, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en22", "lang": "en", "text": "Thank you!", "asr": "Thank you.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en23", "lang": "en", "text": "I'm a barista, so I work here every day.", "asr": "I'm a barista, so I work here every day.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en24", "lang": "en", "text": "Thank you. Here you go.", "asr": "Thank you. Here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en25", "lang": "en", "text": "Yes, sure. Here's your small tea.", "asr": "Yes, sir. Here's your small tea.", "err": 0.16666666666666666, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en26", "lang": "en", "text": "Oh, yes, there's milk in it.", "asr": "Oh, yes, there's milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en27", "lang": "en", "text": "Sure, here you go.", "asr": "Sir, here you go.", "err": 0.25, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en28", "lang": "en", "text": "Sure, I can take cash or card.", "asr": "Sure, I can take cash or card.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en29", "lang": "en", "text": "Oh, no problem. Card, then?", "asr": "Oh, no problem. Card then?", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en30", "lang": "en", "text": "I don't know, I prefer coffee.", "asr": "I don't know. I prefer coffee.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en31", "lang": "en", "text": "No, there is no milk in it.", "asr": "No, there is no milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en32", "lang": "en", "text": "Good afternoon! Come back soon.", "asr": "Good afternoon. Come back soon.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en33", "lang": "en", "text": "Yes, sure! Here you are.", "asr": "Yes, sure. Here you are.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en34", "lang": "en", "text": "Oh, great! Here you are. Thanks!", "asr": "Oh great, here you are. Thanks!", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en35", "lang": "en", "text": "Okay, here you go.", "asr": "Okay, here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en36", "lang": "en", "text": "See you! Have a nice day!", "asr": "See you. Have a nice day.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en37", "lang": "en", "text": "Oh, a large one, please.", "asr": "Oh, a large one, please.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en38", "lang": "en", "text": "Oh, large tea, sure. Here you are. Enjoy!", "asr": "Oh, large T! Sure, here you are. Enjoy!", "err": 0.125, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en39", "lang": "en", "text": "Oh, thanks! Here you go.", "asr": "Oh, thanks! Here you go.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "en40", "lang": "en", "text": "Oh, no milk in it.", "asr": "Oh, no milk in it.", "err": 0.0, "metric": "WER"}
+{"candidate": "qwen17fp8", "id": "zh01", "lang": "zh", "text": "再见！", "asr": "再 见", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh02", "lang": "zh", "text": "拜拜！", "asr": "他 在", "err": 1.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh03", "lang": "zh", "text": "再见，欢迎再来！", "asr": "再 见 欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh04", "lang": "zh", "text": "不好意思，我不知道。", "asr": "不 好 意 思 我 不 知 道", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh05", "lang": "zh", "text": "好的。", "asr": "好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh06", "lang": "zh", "text": "没问题！", "asr": "没 问 题", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh07", "lang": "zh", "text": "好的！这是你的咖啡。", "asr": "好 的 这 是 你 的 咖 啡", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh08", "lang": "zh", "text": "好的，给你，请慢用。", "asr": "好 的 给 你 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh09", "lang": "zh", "text": "谢谢！", "asr": "谢 谢", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh10", "lang": "zh", "text": "三十块。", "asr": "三 十 块", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh11", "lang": "zh", "text": "不客气！", "asr": "不 客 气", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh12", "lang": "zh", "text": "我很好，谢谢。你呢？", "asr": "我 很 好 谢 谢 你 呢", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh13", "lang": "zh", "text": "你好！欢迎！", "asr": "你 好 欢 迎", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh14", "lang": "zh", "text": "这是你的拿铁。", "asr": "这 是 你 的 拿 铁", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh15", "lang": "zh", "text": "这是你的茶。", "asr": "这 是 你 的 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh16", "lang": "zh", "text": "给你，请慢用。", "asr": "给 你 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh17", "lang": "zh", "text": "一杯拿铁，好的。", "asr": "一 杯 拿 铁 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh18", "lang": "zh", "text": "你要一杯咖啡吗？", "asr": "你 要 一 杯 咖 啡 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh19", "lang": "zh", "text": "你要牛奶吗？", "asr": "你 要 牛 奶 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh20", "lang": "zh", "text": "你要糖吗？", "asr": "你 要 糖 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh21", "lang": "zh", "text": "还要一点糖吗？", "asr": "还 要 一 点 糖 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh22", "lang": "zh", "text": "好的，一点牛奶。", "asr": "好 的 一 点 牛 奶", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh23", "lang": "zh", "text": "不客气，请慢用！", "asr": "不 客 气 请 慢 用", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh24", "lang": "zh", "text": "三十块，谢谢。", "asr": "三 十 块 谢 谢", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh25", "lang": "zh", "text": "对，三十块。", "asr": "对 三 十 块", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh26", "lang": "zh", "text": "哦，好的，没问题。", "asr": "哦 好 的 没 问 题", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh27", "lang": "zh", "text": "冰拿铁，好的！", "asr": "冰 拿 铁 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh28", "lang": "zh", "text": "你要冰的吗？", "asr": "你 要 冰 的 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh29", "lang": "zh", "text": "今天还要茶吗？", "asr": "今 天 还 要 查 吗", "err": 0.16666666666666666, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh30", "lang": "zh", "text": "你要咖啡还是茶？", "asr": "你 要 咖 啡 还 是 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh31", "lang": "zh", "text": "好的，一杯茶。", "asr": "好 的 一 杯 茶", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh32", "lang": "zh", "text": "这是你的冰咖啡。", "asr": "这 是 你 的 冰 咖 啡", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh33", "lang": "zh", "text": "欢迎再来！", "asr": "欢 迎 再 来", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh34", "lang": "zh", "text": "慢走，明天见！", "asr": "慢 走 明 天 见", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh35", "lang": "zh", "text": "下次见！", "asr": "下 次 见", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh36", "lang": "zh", "text": "谢谢！再见！", "asr": "谢 谢 再 见", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh37", "lang": "zh", "text": "哦，对，这是你的。", "asr": "不 对 这 是 你 的", "err": 0.16666666666666666, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh38", "lang": "zh", "text": "不要糖，好的。", "asr": "不 要 糖 好 的", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh39", "lang": "zh", "text": "你要一杯牛奶吗？", "asr": "你 要 一 杯 牛 奶 吗", "err": 0.0, "metric": "CER"}
+{"candidate": "qwen17fp8", "id": "zh40", "lang": "zh", "text": "不客气！欢迎再来！", "asr": "不 客 气 欢 迎 再 来", "err": 0.0, "metric": "CER"}

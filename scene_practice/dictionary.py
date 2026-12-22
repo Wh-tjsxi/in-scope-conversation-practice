@@ -3,6 +3,8 @@ dictionary.py - each learner's known words and phrases, kept in SQLite (one mach
 
 This is the learner's state the partner is confined to: a line may only use entries from this dictionary, the
 scene's own phrases, the words the learner just said, and at most the scene's allowance of new words.
+Each learner also has "targets": up to MAX_TARGETS single words they are learning now (picked from their study material
+by material.py). They are not known words: the partner may use them only within the allowance of new words.
 
 Two stores, one behaviour (same ids, same normalising, same limits, same UnknownLearner):
 - LearnerDictionary: a SQLite file. Tests and local runs. One machine only: SQLite on a Modal Volume cannot be shared
@@ -23,6 +25,8 @@ _HAN = re.compile(f"[{HAN}]")
 MAX_ENTRIES_PER_CALL = 5000
 MAX_PHRASE_WORDS = 4          # the longest phrase in any scene, and the Chinese rule below
 MODAL_DICT_PREFIX = "modal-dict:"
+MAX_TARGETS = 20              # words a learner is learning at once (the page asks for 8: scene_practice/material.py)
+TARGETS_PREFIX = "targets:"
 
 
 class UnknownLearner(KeyError):
@@ -40,6 +44,10 @@ class LearnerDictionary:
             self._db.execute(
                 "CREATE TABLE IF NOT EXISTS known (learner_id TEXT NOT NULL REFERENCES learners(id),"
                 " entry TEXT NOT NULL, PRIMARY KEY (learner_id, entry))"
+            )
+            self._db.execute(
+                "CREATE TABLE IF NOT EXISTS targets (learner_id TEXT NOT NULL REFERENCES learners(id),"
+                " position INTEGER NOT NULL, entry TEXT NOT NULL, PRIMARY KEY (learner_id, entry))"
             )
 
     def add_learner(self, learner_id: str) -> None:
@@ -69,6 +77,25 @@ class LearnerDictionary:
                 raise UnknownLearner(learner_id)
             rows = self._db.execute("SELECT entry FROM known WHERE learner_id = ?", (learner_id,)).fetchall()
         return {row[0] for row in rows}
+
+    def set_targets(self, learner_id: str, targets: list[str]) -> list[str]:
+        """Replaces the words this learner is learning now (single words, best first). Returns them as stored."""
+        cleaned = _clean_targets(learner_id, targets)
+        with self._lock, self._db:
+            if self._db.execute("SELECT 1 FROM learners WHERE id = ?", (learner_id,)).fetchone() is None:
+                raise UnknownLearner(learner_id)
+            self._db.execute("DELETE FROM targets WHERE learner_id = ?", (learner_id,))
+            self._db.executemany("INSERT INTO targets (learner_id, position, entry) VALUES (?, ?, ?)",
+                                 [(learner_id, n, entry) for n, entry in enumerate(cleaned)])
+        return cleaned
+
+    def targets(self, learner_id: str) -> list[str]:
+        """The words this learner is learning now, best first ([] for none, or for no such learner)."""
+        _check_id(learner_id)
+        with self._lock:
+            rows = self._db.execute("SELECT entry FROM targets WHERE learner_id = ? ORDER BY position",
+                                    (learner_id,)).fetchall()
+        return [row[0] for row in rows]
 
     def close(self) -> None:
         with self._lock:
@@ -119,6 +146,19 @@ class SharedLearnerDictionary:
         _check_id(learner_id)
         return self._known(learner_id)
 
+    def set_targets(self, learner_id: str, targets: list[str]) -> list[str]:
+        """Replaces the words this learner is learning now (single words, best first). Returns them as stored.
+        Kept under its own key, "targets:<id>" (an id never holds ":"), so it expires like the words: 7 idle days."""
+        cleaned = _clean_targets(learner_id, targets)
+        self._known(learner_id)                     # UnknownLearner, as in the SQLite store
+        self._store.put(TARGETS_PREFIX + learner_id, cleaned)
+        return cleaned
+
+    def targets(self, learner_id: str) -> list[str]:
+        """The words this learner is learning now, best first ([] for none, or for no such learner)."""
+        _check_id(learner_id)
+        return list(self._store.get(TARGETS_PREFIX + learner_id) or [])
+
     def close(self) -> None:
         pass
 
@@ -166,6 +206,32 @@ def _normalise(learner_id: str, entries: list[str]) -> set[str]:
             # never reaches the prompt as an instruction nor becomes a phrase the partner may say (2026-12-22).
             normalised.update(words)
     return normalised
+
+
+def learn(dictionary: "Dictionary", learner_id: str, said: str, targets: list[str]) -> tuple[set[str], list[str]]:
+    """The learner used some of their target words in `said`: those move to their known words. Returns (the words
+    they now know, the targets left); writes only when something was learned."""
+    used = set(plain_words(said))
+    learned = [word for word in targets if word in used]
+    if not learned:
+        return set(), targets
+    dictionary.add_entries(learner_id, learned)
+    left = dictionary.set_targets(learner_id, [word for word in targets if word not in used])
+    return set(learned), left
+
+
+def _clean_targets(learner_id: str, targets: list[str]) -> list[str]:
+    """Targets are single words only, normalised like entries, each once, in the order given, at most MAX_TARGETS.
+    Anything longer than one word is dropped: a target goes into the prompt, so it must never be a sentence."""
+    _check_id(learner_id)
+    if len(targets) > MAX_TARGETS:
+        raise ValueError(f"at most {MAX_TARGETS} target words")
+    cleaned = []
+    for target in targets:
+        words = plain_words(target) if isinstance(target, str) and len(target) <= 100 else []
+        if len(words) == 1 and words[0] not in cleaned:
+            cleaned.append(words[0])
+    return cleaned
 
 
 def _check_id(learner_id: str) -> None:
