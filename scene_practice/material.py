@@ -31,7 +31,7 @@ from scene_practice.wordlist import WordList, wordfreq_zipf
 from scene_practice.words import HAN, make_scope, plain_words
 
 ZIPF_MIN = 2.5
-MAX_TARGETS = 8              # one per partner line of a guest's day (deploy/modal_site.py GUEST: 8 lines a day)
+MAX_TARGETS = 8              # a lesson teaches at most 8 goal words (a teaching choice, not the guest limit in deploy/modal_site.py)
 MAX_MATERIAL_CHARACTERS = 20_000
 MAX_WORD_CHARACTERS = 30
 # Words that label a lesson page rather than teach the scene: the e2e and teach runs (2026-12-22) made "vocabulary",

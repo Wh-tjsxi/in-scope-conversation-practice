@@ -570,7 +570,7 @@ async function chineseMark(browser) {
 async function loginMenu(browser) {
   const sc = await scenario(browser, "C-login-menu", "Scenario C: top-right Log in menu (providers google + github)");
   await sc.page.route("**/auth/me", (route) => route.fulfill({ status: 200, contentType: "application/json",
-    body: JSON.stringify({ account: null, providers: ["google", "github"], allowance: { guest: 8, signed_in: 60 } }) }));
+    body: JSON.stringify({ account: null, providers: ["google", "github"], allowance: { guest: 30, signed_in: 60 } }) }));
   await sc.page.goto(LOCAL);
   await caption(sc.page, sc.title);
   await sc.page.waitForSelector(".login-btn");
@@ -594,7 +594,7 @@ async function loginMenu(browser) {
 
 // Scenario B: the public site; a guest plays until the 9th partner line is refused.
 async function publicGuest(browser) {
-  const sc = await scenario(browser, "B-public-guest-limit", "Scenario B: public site, guest plays until the daily allowance (8 lines) ends");
+  const sc = await scenario(browser, "B-public-guest-limit", "Scenario B: public site, guest plays until the daily allowance (30 lines) ends");
   const { page } = sc;
   const sends = [];                    // the guest may send 6 requests a minute: keep under that
   page.on("request", (r) => { if (r.url().includes("/api/")) sends.push(Date.now()); });
@@ -604,7 +604,7 @@ async function publicGuest(browser) {
   const lines = ["Hi!", "I want a latte, please.", "How much is it?", "Thank you!", "Yes.", "Okay.", "Thank you very much!",
                  "Hello again!", "One more, please."];
   let refusedAt = null, refusal = null;
-  for (let n = 1; n <= 10 && !refusedAt; n++) {
+  for (let n = 1; n <= 32 && !refusedAt; n++) {
     const waitMs = Math.max(0, (sends.length >= 4 ? sends[sends.length - 4] + 61_000 : 0) - Date.now());
     if (waitMs) { await caption(page, `Pausing ${Math.round(waitMs / 1000)} s so the 6-a-minute rule is not what stops us`); await sleep(waitMs); }
     await caption(page, `Public site: partner line ${n} of the guest's day`);
@@ -627,7 +627,7 @@ async function publicGuest(browser) {
     refusal.talk_requests_for_this_line = sc.talks.length - before;
   }
   const msg = await page.textContent("#practiceMsg");
-  await check(sc, "the 9th partner line is refused (guest allowance 8/day)", refusedAt === 9 && refusal.body?.limit === "visitor_day",
+  await check(sc, "the 31st partner line is refused (guest allowance 30/day)", refusedAt === 31 && refusal.body?.limit === "visitor_day",
               { refused_at_line: refusedAt, refusal });
   await check(sc, "refusal message shown on the page", !!refusal && msg.includes(refusal.body?.detail || "\u0000"), { practiceMsg: msg });
   await check(sc, "no retry storm (1 request for the refused line)", refusal?.talk_requests_for_this_line === 1,
@@ -846,7 +846,7 @@ async function pastePlan(browser, lang) {
 async function signupPrompt(browser) {
   const sc = await scenario(browser, "D-signup-prompt", "Sign-up prompt: after a guest's first conversation ends, once, from the real allowance");
   await sc.page.route("**/auth/me", (route) => route.fulfill({ status: 200, contentType: "application/json",
-    body: JSON.stringify({ account: null, providers: [], allowance: { guest: 8, signed_in: 60 } }) }));
+    body: JSON.stringify({ account: null, providers: [], allowance: { guest: 30, signed_in: 60 } }) }));
   let n = 0;
   await sc.page.route("**/api/talk", (route) => {
     const body = route.request().postDataJSON(), bye = /bye/i.test(body.conversation.at(-1)?.text || "");

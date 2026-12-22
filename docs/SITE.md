@@ -3,7 +3,7 @@
 `deploy/modal_site.py` serves the website (`web/`) on Modal, CPU only, in front of the GPU scene API. It adds:
 
 - **Cost limits** (`web/limits.py`): a shared pool of **809 GPU-awake minutes (≈ $10) per UTC day** for everyone together;
-  **8 partner lines a day per guest** (counted by internet address) and **60 per signed-in learner** (counted by
+  **30 partner lines a day per guest** (counted by internet address) and **60 per signed-in learner** (counted by
   account); per minute, **6 requests for a guest, 12 signed in**. Only partner lines (POST /talk) count toward the
   daily lines; every request that reaches the GPU API counts per minute and toward the pool. Over a limit the site
   answers 429 with `Retry-After`, and the page shows the message instead of retrying.
