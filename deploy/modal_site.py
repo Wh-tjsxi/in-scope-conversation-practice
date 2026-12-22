@@ -28,7 +28,7 @@ API_URL = "https://wh-tjsxi--scene-practice-vllm-us-serve.us-east.modal.run"
 # Its wakes and idle tails draw on the same daily pool as the scene GPU (web/limits.py GPUS).
 SCENE_TTS_URL = "https://wh-tjsxi--scene-practice-tts-us-voice-web.us-east.modal.run"
 POOL_STORE = "scene-practice-site-limits"           # a Modal Dict: today's pool estimate
-POOL_MINUTES = 15                                   # owner's choice: about $0.21/day on a US L4
+POOL_MINUTES = 809                                  # founder, 2026-12-22: $10/day (809 min x 60 x $0.000206/s L4), replaces the $10 project cap
 GUEST = (6, 8)                                      # (requests per minute, partner lines per day)
 SIGNED_IN = (12, 60)
 SCALEDOWN_SECONDS = 300
