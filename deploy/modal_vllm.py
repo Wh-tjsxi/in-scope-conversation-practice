@@ -90,8 +90,11 @@ SWITCHES["SCENE_TEST_KNOBS"] = "1" if TEST_NAME and os.environ.get("SCENE_TEST_K
 
 if QUANT not in ("", "fp8_per_tensor"):
     raise SystemExit('SCENE_QUANT must be "" or "fp8_per_tensor"')
-if REGION not in ("", "us", "eu", "ap"):
-    raise SystemExit('SCENE_REGION must be "", "us", "eu" or "ap"')
+# "us-east" is a narrow region (Modal bills 1.75x, not 1.15x; modal.com/docs/guide/region-selection): the GPU then sits
+# by the web endpoint's ingress (*.us-east.modal.run). With "us", a test copy landed in us-west on 2026-12-22 and every
+# turn paid ~300 ms more travel (proofs/capacity/VERDICT.md).
+if REGION not in ("", "us", "eu", "ap", "us-east"):
+    raise SystemExit('SCENE_REGION must be "", "us", "eu", "ap" or "us-east"')
 if MAX_GPUS < 1:
     raise SystemExit("SCENE_MAX_GPUS must be 1 or more")
 # Autoscaling. Our own admission control (SCENE_MAX_TURNS) answers 429 within milliseconds once that many turns are in
