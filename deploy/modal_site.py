@@ -45,13 +45,12 @@ SCALEDOWN_SECONDS = 300
 REGION = "us"
 ROOT = Path(__file__).resolve().parent.parent
 
-image = (
-    modal.Image.debian_slim(python_version="3.12")
-    .uv_pip_install("fastapi==0.168.3", "httpx==0.29.0")       # the same pins as pyproject.toml
-    # The website package (Python + the page and its art). face_src is the face's TypeScript source, already built
-    # into web/static/face.
-    .add_local_dir(ROOT / "web", "/root/web", ignore=["face_src", "**/__pycache__"])
-)
+image = modal.Image.debian_slim(python_version="3.12").uv_pip_install("fastapi==0.168.3", "httpx==0.29.0")  # pyproject pins
+if TEST_NAME:       # this file runs again INSIDE the container: without this a test copy would use the live pool store
+    image = image.env({"SCENE_TEST_NAME": TEST_NAME})
+# The website package (Python + the page and its art). face_src is the face's TypeScript source, already built into
+# web/static/face.
+image = image.add_local_dir(ROOT / "web", "/root/web", ignore=["face_src", "**/__pycache__"])
 app = modal.App(APP_NAME)
 
 
