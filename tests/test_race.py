@@ -11,7 +11,7 @@ from fakes import FakeModel, Script
 from scene_practice.race import JOBS, RaceSettings, prompt_for, race
 from scene_practice.rules import stage_of
 from scene_practice.scene import load_scene
-from scene_practice.words import make_scope, plain_words
+from scene_practice.words import make_scope, new_words, plain_words
 
 SCENES = Path(__file__).resolve().parent.parent / "scenes"
 KNOWN = {"hi", "hello", "thanks", "thank you", "good", "okay", "great", "you", "your", "is", "it", "a", "the", "i",
@@ -40,6 +40,17 @@ def test_learners_in_a_scene_share_the_whole_prompt_up_to_their_own_words():
     assert '"learner_knows": [' in first[:shared]            # they differ only inside the word list...
     assert first.rstrip().endswith("]}")                      # ...which is the last thing in the prompt
     assert first.index('"learner_knows"') > first.index('"scene_words"') > 0
+
+
+@pytest.mark.parametrize("scene_id", ["coffee", "coffee_zh"])
+def test_every_backup_line_uses_only_the_scenes_own_words(scene_id):
+    """A backup line is the last resort when no attempt fits: it must fit even a learner who knows nothing, or the
+    server serves new words past the allowance (found by the browser end-to-end run, 2026-12-22)."""
+    scene = load_scene(SCENES, scene_id)
+    scope = make_scope(set(scene.scene_words))
+    for stage, lines in scene.backup_lines.items():
+        for line in lines:
+            assert new_words(plain_words(line), scope, 0, finished=True) == [], (scene_id, stage, line)
 
 
 def test_a_clean_line_wins():
@@ -117,7 +128,7 @@ def test_when_every_attempt_fails_the_backup_line_is_used():
     model = FakeModel({index: Script([], fail=ConnectionError("down")) for index in range(3)})
     turn = run_turn(model, OPENING)
     assert turn.source == "backup"
-    assert turn.line == "Okay."             # "Sorry, I don't know." comes first, but this learner does not know "sorry"
+    assert turn.line == "Sorry, I don't know."     # the first backup line: every backup line uses only scene words
     assert turn.new_words == []
     assert all(a.died_on == "error: ConnectionError" for a in turn.attempts)
 
