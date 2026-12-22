@@ -38,6 +38,7 @@ _LINE = re.compile(r"^(\S+) (\S+) \[([^\]]*)\] /(.*)/$")
 _REFERENCE = re.compile(r"(?:[^\s\[\]|/]+\|)?([^\s\[\]|/]+)\[[A-Za-z0-9: ,·]+\]")     # 嗎啡|吗啡[ma3 fei1] -> 吗啡
 _NOT_A_MEANING = re.compile(r"^(CL:|variant of|old variant|unofficial variant|see |used in |surname |also pr\.|"
                             r"abbr\. for |Taiwan pr\.|erhua variant|archaic variant|Japanese variant)", re.I)
+_MEASURE_WORD = re.compile(r"\s*\(CL:[^)]*\)")         # "spoon; ladle (CL:把[ba3])": the measure word, mid-sense
 _RARE = re.compile(r"^\((bound form|literary|dialect|archaic|old|Tw|Cantonese|classical|onom\.|coll\.)\)", re.I)
 _TONES = {"a": "āáǎà", "e": "ēéěè", "i": "īíǐì", "o": "ōóǒò", "u": "ūúǔù", "ü": "ǖǘǚǜ"}
 
@@ -103,7 +104,8 @@ def cedict_rows(path: Path, words_we_need) -> dict[str, tuple[str, str]]:
                 continue
             if numbered[:1].isupper():          # proper nouns (Zhong1 'China', Huan2 'surname Huan')
                 continue
-            meaning = [_REFERENCE.sub(r"\1", s).strip() for s in senses.split("/") if s and not _NOT_A_MEANING.match(s)]
+            meaning = [_REFERENCE.sub(r"\1", _MEASURE_WORD.sub("", s)).strip() for s in senses.split("/")
+                       if s and not _NOT_A_MEANING.match(s)]
             everyday = [s for s in meaning if not _RARE.match(s)]
             if not meaning:
                 continue

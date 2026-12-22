@@ -949,10 +949,16 @@ async function labelsCanned(browser) {
 
 // Real GPU + real voice: a learner who knows only greetings (and has a lesson) talks; every line is checked for scope
 // and labels, and the partner's voice the page played is laid onto the video (<name>-with-audio.mp4).
+// E2E_REPLAY=<file>: a JSON list of an earlier real run's /talk answers, given back in order (no scene GPU), so the
+// page, its labels and its voice path can be recorded again; such a run is named W-words-<lang>-replay.
 async function wordsTalk(browser, lang) {
-  const sc = await scenario(browser, `W-words-${lang}`, `Word labels with meanings, real GPU, ${lang === "en"
+  const replay = process.env.E2E_REPLAY ? JSON.parse(fs.readFileSync(process.env.E2E_REPLAY, "utf8")) : null;
+  const sc = await scenario(browser, `W-words-${lang}${replay ? "-replay" : ""}`, `Word labels with meanings, ${replay
+    ? "the lines of a real GPU run replayed" : "real GPU"}, ${lang === "en"
     ? "a Chinese speaker learning English" : "an English speaker learning Chinese"} who knows only greetings + a lesson`,
     AUDIO_TAP);
+  if (replay) await sc.page.route("**/api/talk", (route) => route.fulfill({ status: 200, contentType: "application/json",
+                                                                          body: JSON.stringify(replay.shift() || {}) }));
   sc.learner = `e2e-${STAMP}-words${lang}`;
   const greetings = lang === "en" ? "hi\nhello\nbye" : "你好\n再见";
   await sc.page.goto(LOCAL);
