@@ -6,7 +6,7 @@
 她说的每一句话，在你听到之前都会和你的词表逐词核对。</p>
 
 <p align="center">
-  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><img src="docs/brand/banner.png" alt="从你会的第一个词开始，开口说一门新语言" width="100%"></a>
+  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><img src="docs/brand/banner-zh.png" alt="会什么，说什么：从你会的第一个词开始，开口说一门新语言" width="100%"></a>
 </p>
 
 <p align="center">
@@ -25,6 +25,8 @@
 
 <p align="center"><img src="docs/brand/demo.gif" alt="在线网站上的一轮语音对话：学习者点按并开口，文字出现，Mia 开口回答" width="100%"></p>
 <p align="center"><sub>在线网站实录：点一下，说一句，Mia 就开口回答你。</sub></p>
+
+<p align="center"><img src="docs/brand/scope-lock-zh.png" alt="Mia 如何始终不超出你的词：你的词表；同时写出三个回复，每写一个词就核对一次，其中一个在你不认识的词处被丢弃；你听到第一句完全在你词汇范围内的回复，课文新词的意思写在下面" width="100%"></p>
 
 - **从设计上就不超纲。** 你认识的词存放在一个词典里。Mia 写出的每一个词，都在生成的同时和词典核对；一旦越界，这句话在你听到之前就被丢弃。**7,772 句测试回复中，超纲 0 句。**
 - **新词只在你想学的时候出现。** 你正在学的词，下面直接标着意思。**点一下就收进单词本**，从此它也在你的范围之内。
