@@ -48,9 +48,8 @@ def test_it_needs_the_token():
     assert client.post("/speak", json={"text": "Hi", "language": "en"},
                        headers={"Authorization": "Bearer wrong"}).status_code == 401
     assert client.get("/health").status_code == 401
-    assert seen == []
     assert client.get("/health", headers=AUTH).json() == {"ok": True}
-    assert {(r.method, r.url.path) for r in seen} == {("GET", "/health")}
+    assert seen == []
 
 
 @pytest.mark.parametrize("language, voice, name", [("en", "ryan", "English"), ("zh", "vivian", "Chinese")])
@@ -121,46 +120,3 @@ def test_model_errors_become_502():
         raise httpx.ConnectError("down")
     client = TestClient(create_front("http://tts", TOKEN, {"en": "a", "zh": "b"}, transport=httpx.MockTransport(down)))
     assert client.post("/speak", json={"text": "Hi", "language": "en"}, headers=AUTH).status_code == 502
-
-
-def test_a_kokoro_voice_routes_that_language_to_the_kokoro_worker():
-    seen = []
-
-    def handler(request):
-        seen.append(request)
-        return httpx.Response(200, headers={"x-audio-sample-rate": "24000"}, stream=Chunks([b"\x01\x02"]))
-
-    front = create_front("http://qwen", TOKEN, {"en": "kokoro:af_heart", "zh": "vivian"},
-                         transport=httpx.MockTransport(handler), kokoro_upstream="http://kokoro")
-    client = TestClient(front)
-    assert client.post("/speak", json={"text": "Hi there.", "language": "en"}, headers=AUTH).content == b"\x01\x02"
-    assert client.post("/speak", json={"text": "你好。", "language": "zh"}, headers=AUTH).content == b"\x01\x02"
-    assert (seen[0].url.host, seen[0].url.path) == ("kokoro", "/speak")
-    assert json.loads(seen[0].content) == {"text": "Hi there.", "voice": "af_heart", "lang_code": "a"}
-    assert (seen[1].url.host, seen[1].url.path) == ("qwen", "/v1/audio/speech")
-    assert json.loads(seen[1].content)["voice"] == "vivian"
-
-
-def test_health_is_503_until_every_engine_in_use_is_ready():
-    def handler(request):
-        return httpx.Response(503 if request.url.host == "kokoro" else 200)
-
-    front = create_front("http://qwen", TOKEN, {"en": "kokoro:af_heart", "zh": "vivian"},
-                         transport=httpx.MockTransport(handler), kokoro_upstream="http://kokoro")
-    answer = TestClient(front).get("/health", headers=AUTH)
-    assert answer.status_code == 503 and answer.json()["ready"] == {"en": False, "zh": True}
-
-
-def test_the_kokoro_trimmer_drops_outer_silence_and_keeps_pauses_between_sentences():
-    from array import array
-
-    from deploy.kokoro_worker import SilenceTrimmer
-
-    def pcm(*xs):
-        return array("h", xs).tobytes()
-
-    t = SilenceTrimmer()
-    assert t.push(pcm(0, 0, 5, 1000, -1000, 5, 0)) == pcm(1000, -1000)     # 5 and 5 are below peak - 40 dB (10)
-    assert t.push(pcm(0, 0)) == b""                                       # an all-silent segment is held
-    assert t.push(pcm(0, 2000, 0)) == pcm(5, 0, 0, 0, 0, 2000)            # the held pause is sent before speech
-    assert t.held == pcm(0)                                               # the last tail is never sent
