@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>▶&nbsp; 现在就开口：免费，无需注册</b></a>
+  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>现在就开口：免费，无需注册</b></a>
   &nbsp;·&nbsp; <a href="#写给工程师它是怎么做出来的">它如何不超纲</a>
   &nbsp;·&nbsp; <a href="#自己运行">自己运行</a>
 </p>
@@ -26,12 +26,12 @@
 <p align="center"><img src="docs/brand/demo.gif" alt="在线网站上的一轮语音对话：学习者点按并开口，文字出现，Mia 开口回答" width="100%"></p>
 <p align="center"><sub>在线网站实录：点一下，说一句，Mia 就开口回答你。</sub></p>
 
-- 🎯 **从设计上就不超纲。** 你认识的词存放在一个词典里。Mia 写出的每一个词，都在生成的同时和词典核对；一旦越界，这句话在你听到之前就被丢弃。**7,772 句测试回复中，超纲 0 句。**
-- 📖 **新词只在你想学的时候出现。** 你正在学的词，下面直接标着意思。**点一下就收进单词本**，从此它也在你的范围之内。
-- 📝 **你的课文决定范围。** 粘贴课本上的文字，或者上传 PDF、拍一张课本照片。
-- 🎙️ **开口说，不用打字。** 点一下，说出来，她用自己的声音回答你。
+- **从设计上就不超纲。** 你认识的词存放在一个词典里。Mia 写出的每一个词，都在生成的同时和词典核对；一旦越界，这句话在你听到之前就被丢弃。**7,772 句测试回复中，超纲 0 句。**
+- **新词只在你想学的时候出现。** 你正在学的词，下面直接标着意思。**点一下就收进单词本**，从此它也在你的范围之内。
+- **你的课文决定范围。** 粘贴课本上的文字，或者上传 PDF、拍一张课本照片。
+- **开口说，不用打字。** 点一下，说出来，她用自己的声音回答你。
 
-<p align="center"><b>⭐ 如果这正是你当初想要的练习方式，给仓库点个 Star 吧：能帮更多学习者找到它。</b></p>
+<p align="center"><b>如果这正是你当初想要的练习方式，给仓库点个 Star 吧：能帮更多学习者找到它。</b></p>
 
 ## 一分钟上手
 
@@ -40,7 +40,7 @@
 3. **点那个大按钮，开口说。**
 
 <p align="center">
-  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>▶&nbsp; 走进咖啡店</b></a>
+  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>走进咖啡店</b></a>
 </p>
 
 免费：每天 30 句，不用账号。目前只有一个场景：咖啡店。需要电脑上的 Chrome 或 Edge 和一个麦克风（手机和 Safari 还在测试中）。
@@ -89,4 +89,4 @@ python -m venv .venv && .venv/bin/pip install -e ".[dev]"
 
 ---
 
-<p align="center"><b>⭐ 点个 Star，关注它的成长。</b></p>
+<p align="center"><b>点个 Star，关注它的成长。</b></p>

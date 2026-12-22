@@ -10,7 +10,7 @@ Every line is checked against your word list before you hear it.</p>
 </p>
 
 <p align="center">
-  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>▶&nbsp; Start talking now: free, no sign-up</b></a>
+  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>Start talking now: free, no sign-up</b></a>
   &nbsp;·&nbsp; <a href="#for-engineers-how-its-built">How it stays in scope</a>
   &nbsp;·&nbsp; <a href="#run-it-yourself">Run it yourself</a>
 </p>
@@ -27,15 +27,15 @@ You know hundreds of words, yet you freeze when someone talks to you: one unknow
 <p align="center"><img src="docs/brand/demo.gif" alt="A spoken turn on the live site: the learner taps and speaks, the words appear, Mia answers out loud" width="100%"></p>
 <p align="center"><sub>Recorded on the live site: tap, speak, and Mia answers out loud.</sub></p>
 
-- 🎯 **In scope, by construction.** Your words live in a dictionary. Every word Mia writes is checked against it as
+- **In scope, by construction.** Your words live in a dictionary. Every word Mia writes is checked against it as
   it streams, and a line that steps outside is dropped before you hear it. **0 out-of-scope lines in 7,772 test
   lines.**
-- 📖 **New words only on purpose.** The words you're learning come with their meaning underneath. **Tap one to keep
+- **New words only on purpose.** The words you're learning come with their meaning underneath. **Tap one to keep
   it**, and it's in scope from then on.
-- 📝 **Your lesson sets the scope.** Paste your textbook text, or drop in a PDF or a photo of the page.
-- 🎙️ **Speak, don't type.** Tap, talk, and she answers in her own voice.
+- **Your lesson sets the scope.** Paste your textbook text, or drop in a PDF or a photo of the page.
+- **Speak, don't type.** Tap, talk, and she answers in her own voice.
 
-<p align="center"><b>⭐ If this is the practice you wish you'd had, star the repo: it helps other learners find it.</b></p>
+<p align="center"><b>If this is the practice you wish you'd had, star the repo: it helps other learners find it.</b></p>
 
 ## Try it in a minute
 
@@ -44,7 +44,7 @@ You know hundreds of words, yet you freeze when someone talks to you: one unknow
 3. **Tap the big button and talk.**
 
 <p align="center">
-  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>▶&nbsp; Walk into the coffee shop</b></a>
+  <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>Walk into the coffee shop</b></a>
 </p>
 
 Free: 30 lines a day, no account. One scene today, the coffee shop. Chrome or Edge on a computer with a microphone
@@ -96,4 +96,4 @@ educational use. Commercial use needs a separate license: open an issue or conta
 
 ---
 
-<p align="center"><b>⭐ Star the repo to follow along as it grows.</b></p>
+<p align="center"><b>Star the repo to follow along as it grows.</b></p>
