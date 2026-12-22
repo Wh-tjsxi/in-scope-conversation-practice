@@ -5,7 +5,7 @@
 <p align="center">
   <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>▶&nbsp; Start talking now: free, no sign-up</b></a>
   &nbsp;·&nbsp; English ⇄ 中文 &nbsp;·&nbsp; <a href="#中文简介">中文简介</a>
-  &nbsp;·&nbsp; <a href="#for-engineers-how-its-built">How it's built</a> &nbsp;·&nbsp; <a href="#how-many-learners-it-supports">Capacity</a> &nbsp;·&nbsp; <a href="#limits-today">Limits</a>
+  &nbsp;·&nbsp; <a href="#for-engineers-how-its-built">How it's built</a> &nbsp;·&nbsp; <a href="#how-many-learners-it-supports">Capacity</a> &nbsp;·&nbsp; <a href="#how-to-scale-out-and-up">Scaling</a>
 </p>
 
 ---
@@ -75,6 +75,9 @@ it's ready, your browser reads her lines. After that, replies are quick.
 
 # For engineers: how it's built
 
+**One $0.74/hour GPU: replies in 0.38 s (p50), about 22 lines a second, and not one word outside the learner's
+vocabulary in 7,772 lines.**
+
 Mia is an open model, **Qwen3-4B-Instruct-2507 (fp8), served by vLLM on one L4 GPU** on Modal. Each learner's known
 words are kept in a dictionary, and every line is checked word by word as the model writes it. Speech recognition is
 Whisper large-v3-turbo on vLLM, on the same GPU. Her voice (Kokoro for English, Qwen3-TTS for Chinese) runs on its
@@ -84,7 +87,8 @@ own L4.
 |---|---|
 | Wait for the partner's whole line, 1 learner | **p50 303–472 ms · p95 356–536 ms** over 3 runs (first word: 65–70 ms) |
 | Same 96 turns on a hosted model (Claude Haiku) | p50 810 ms · p95 942 ms |
-| Learners at once on one L4, p95 under 0.85 s | **16**, talking non-stop, 94% of lines from the model |
+| Throughput, one L4 | **≈ 22 partner lines a second**, every one checked word by word against its learner's words |
+| Stress test, one L4 | **16 learners each sending a line every ~0.7 s**: p95 830 ms, 94% of lines from the model |
 | Lines using a word outside the learner's dictionary | **0 of 7,772** |
 | Cold start | 280.7 s → **121.1 s** |
 | Cost | ≈ $0.05 per learner-hour at 16 learners; nothing while asleep |
