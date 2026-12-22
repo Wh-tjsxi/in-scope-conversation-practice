@@ -21,6 +21,7 @@ class FakeModel:
     closed: list[int] = field(default_factory=list)
     seen: list[tuple[str, str]] = field(default_factory=list)
     many: list[int] = field(default_factory=list)   # n of each shared request
+    regexes: list[str | None] = field(default_factory=list)   # the scope pattern each own-request attempt was sent
 
     def stream_many(self, system: str, user: str, max_tokens: int, n: int) -> "FakeManyStream":
         """Reply i plays scripts[i]; all replies share one request."""
@@ -28,7 +29,8 @@ class FakeModel:
         self.many.append(n)
         return FakeManyStream(self, [self.scripts.get(i, Script([], finished=True)) for i in range(n)])
 
-    def stream(self, system: str, user: str, max_tokens: int) -> "FakeStream":
+    def stream(self, system: str, user: str, max_tokens: int, regex: str | None = None) -> "FakeStream":
+        self.regexes.append(regex)
         index = None
         for number, job in enumerate(JOBS):
             if user.endswith(job):

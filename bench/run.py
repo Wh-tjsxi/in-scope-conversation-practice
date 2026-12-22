@@ -97,7 +97,8 @@ async def play_talk(http: httpx.AsyncClient, learner_id: str, talk: dict, think:
         turn["retry_wait_ms"] = int(waited * 1000)                         # time spent waiting to try again
         turn["last_try_ms"] = int((time.monotonic() - tried) * 1000)      # the attempt that got in: travel + API
         conversation = conversation + [{"who": "partner", "text": turn["line"]}]
-        rows.append({"talk": talk["name"], "level": talk["level"], "learner_said": learner_line or "", **turn, **heard})
+        rows.append({"talk": talk["name"], "level": talk["level"], "learner_id": learner_id,
+                     "learner_said": learner_line or "", **turn, **heard})
         if think:                       # a real person hears the reply, then answers (spoken or typed)
             await asyncio.sleep(think * (0.5 + random.random()))
     return rows
@@ -173,6 +174,10 @@ async def main() -> None:
                              "do, so prompts differ and the prefix cache is not flattered by two shared lists")
     parser.add_argument("--hear", type=Path, help="load/replay: a folder of clips (bench/speak_clips.py); each learner "
                         "line is first spoken: an English clip to /learners/{id}/hear, timed, then the line to /talk")
+    parser.add_argument("--stagger", action="store_true", help="load with --think: each learner starts after a random "
+                        "0-1.5x think pause, so they do not all send their first line at the same instant")
+    parser.add_argument("--settings", default="", help="a test copy only (SCENE_TEST_KNOBS=1): JSON for POST "
+                        "/test-settings before the run, e.g. '{\"attempts\": 1, \"constrain\": true, \"max_turns\": 24}'")
     args = parser.parse_args()
     clips = ([path.read_bytes() for path in sorted(args.hear.glob("en-*.wav"))] if args.hear else None)
     talks = json.loads((HERE / "talks.json").read_text(encoding="utf-8"))["talks"]
@@ -184,6 +189,11 @@ async def main() -> None:
                                  limits=httpx.Limits(max_connections=512, max_keepalive_connections=512)) as http:
         # Wake the server (a cold start is measured separately), create the two learners, warm the prefix cache.
         (await http.get("/health", timeout=900)).raise_for_status()      # a cold start answers only when ready
+        applied = None
+        if args.settings:
+            answer = await http.post("/test-settings", json=json.loads(args.settings))
+            answer.raise_for_status()
+            applied = answer.json()
         for level, entries in learners.items():
             (await http.post("/learners", json={"learner_id": f"bench-{level}"}, timeout=900)).raise_for_status()
             (await http.post(f"/learners/bench-{level}/entries", json={"entries": entries}, timeout=900)).raise_for_status()
@@ -213,6 +223,8 @@ async def main() -> None:
 
             async def learner(number: int) -> None:
                 index = number
+                if args.stagger:         # arrive spread out, as real learners do, not all in the same instant
+                    await asyncio.sleep(random.random() * args.think * 1.5)
                 while time.monotonic() < stop_at:
                     talk = talks[index % len(talks)]
                     rows.extend(await play_talk(http, learner_id(talk["level"], number), talk, args.think, clips))
@@ -227,7 +239,7 @@ async def main() -> None:
         learner_count = args.learners
     summary = summarise(rows, seconds, before, after)
     summary.update({"mode": args.mode, "learners": learner_count, "seconds": round(seconds, 1), "think": args.think,
-                    "hear": bool(clips)})
+                    "hear": bool(clips), "unique_words": args.unique_words, "stagger": args.stagger, "applied_settings": applied})
     out = HERE / "results" / f"{args.mode}-{learner_count}-{int(time.time())}.jsonl"
     out.parent.mkdir(exist_ok=True)
     with out.open("w", encoding="utf-8") as file:

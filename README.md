@@ -30,7 +30,7 @@ You know hundreds of words, yet you freeze when someone talks to you: one unknow
 <p align="center"><img src="docs/brand/scope-lock-en.png" alt="How Mia stays inside your words: your word list; three replies written at once, each word checked as it is written, one dropped at a word you don't know; you hear the first reply that stays inside your words, with a lesson word's meaning under it" width="100%"></p>
 
 - **In scope, by construction.** Your words live in a dictionary. Every word Mia writes is checked against it as
-  it streams, and a line that steps outside is dropped before you hear it. **0 out-of-scope lines in 7,772 test
+  it streams, and a line that steps outside is dropped before you hear it. **0 out-of-scope lines in 54,183 test
   lines.**
 - **New words only on purpose.** The words you're learning come with their meaning underneath. **Tap one to keep
   it**, and it's in scope from then on.
@@ -71,7 +71,7 @@ flowchart LR
 
 | | Measured ([RESULTS.md](docs/RESULTS.md)) |
 |---|---|
-| Lines using a word outside the learner's dictionary | **0 of 7,772** |
+| Lines using a word outside the learner's dictionary | **0 of 54,183** ([audit](bench/results/capacity/VERDICT.md)) |
 | Partner's whole line, 1 learner | **p50 0.30–0.47 s** over 3 runs |
 | Throughput, one L4 | **≈ 22 lines a second**, every one checked |
 | Prompt shared by the 3 attempts (vLLM prefix cache hits) | **96.7–97.1%** |

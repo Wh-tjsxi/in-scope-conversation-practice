@@ -25,7 +25,13 @@ image = (
 app = modal.App("scene-practice-bench")
 
 
-@app.function(image=image, secrets=[modal.Secret.from_name("scene-model-token")], cpu=4, timeout=30 * 60)
+# SCENE_BENCH_REGION (e.g. "us-west"): run the test machine where the server landed, so travel is the same for every
+# run ("us" lets Modal place a GPU in any US region; 2026-12-22 one test copy landed in us-west, the bench in us-east).
+BENCH_REGION = os.environ.get("SCENE_BENCH_REGION") or None
+
+
+@app.function(image=image, secrets=[modal.Secret.from_name("scene-model-token")], cpu=4, timeout=30 * 60,
+              region=BENCH_REGION)
 def bench(args: str, url: str) -> tuple[str, str, str]:
     """Returns (printed output, results file name, results file text)."""
     environment = dict(os.environ, SCENE_API_URL=url, SCENE_API_TOKEN=os.environ["SCENE_MODEL_TOKEN"])

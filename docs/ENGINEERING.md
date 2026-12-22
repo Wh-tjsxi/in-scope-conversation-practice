@@ -5,7 +5,7 @@
 # For engineers: how it's built
 
 **One $0.74/hour GPU: replies in 0.38 s (p50), about 22 lines a second, and not one word outside the learner's
-vocabulary in 7,772 lines.**
+vocabulary in 54,183 lines.**
 
 Mia is an open model, **Qwen3-4B-Instruct-2507 (fp8), served by vLLM on one L4 GPU** on Modal. Each learner's known
 words are kept in a dictionary, and every line is checked word by word as the model writes it. Speech recognition is
@@ -17,8 +17,8 @@ own L4.
 | Wait for the partner's whole line, 1 learner | **p50 303–472 ms · p95 356–536 ms** over 3 runs (first word: 65–70 ms) |
 | Same 96 turns on a hosted model (Claude Haiku) | p50 810 ms · p95 942 ms |
 | Throughput, one L4 | **≈ 22 partner lines a second**, every one checked word by word against its learner's words |
-| Stress test, one L4 | **16 learners each sending a line every ~0.7 s**: p95 830 ms, 94% of lines from the model |
-| Lines using a word outside the learner's dictionary | **0 of 7,772** |
+| Stress test, one L4 | **16 learners each sending a line every ~0.7 s**: p95 830 ms, 94% of lines from the model (2 shared word lists; each learner on their own: 1,018 ms) |
+| Lines using a word outside the learner's dictionary | **0 of 54,183** ([audit](../bench/results/capacity/VERDICT.md)) |
 | Cold start | 280.7 s → **121.1 s** |
 | Cost | ≈ $0.05 per learner-hour at 16 learners; nothing while asleep |
 
@@ -45,6 +45,8 @@ partner answers, a worst case; [RESULTS.md](RESULTS.md)):
 | **16** | **830 ms** | **94%** | **the design point** |
 | 32 | 1,223 ms | 72% | GPU full; the 1.0 s hard stop holds, more backup lines |
 | 64 | 1,281 ms | 10% | overloaded |
+
+**Re-measured 2026-12-22** ([capacity verdict](../bench/results/capacity/VERDICT.md)): the 830 ms above used 2 shared word lists; with every learner on their own word list and today's scene, 16 non-stop learners give **p95 1,018 ms**. On test copies, one constrained attempt per turn (the learner's scope sent to vLLM as a regex, the word-by-word check kept) plus an fp8 KV cache measured **32 non-stop learners per L4 (p95 947 ms)** and **192 learners at a real pace, a line about every 10 s (p95 909 ms)**, 0 out-of-scope lines. *Not deployed yet:* with it, incidental new words nearly disappear and teaching lesson words with one attempt is untested.
 
 - **Admission control at 16 turns in progress per GPU**, then "busy, try again" (HTTP 429, answered in
   milliseconds). With every learner on their own word list, full replies were 90–92% at 16, against 83% at 20 and
@@ -91,7 +93,7 @@ any rewrite of the API.
 | What | Before → after | Evidence |
 |---|---|---|
 | API runs **next to vLLM** in the GPU container (localhost instead of Modal's proxy) | 32 learners: 1,903 of 1,920 lines were backups → 1,388 lines from the model | [RESULTS.md](RESULTS.md) "How it got there" |
-| **3 attempts race**, each checked word by word as it streams; the first clean line wins; hard stop at 1.0 s | 0 of 7,772 lines outside the learner's words; no learner waits past 1.0 s | [DESIGN.md](DESIGN.md) |
+| **3 attempts race**, each checked word by word as it streams; the first clean line wins; hard stop at 1.0 s | 0 of 54,183 lines outside the learner's words; no learner waits past 1.0 s | [DESIGN.md](DESIGN.md) |
 | **Prefix caching**: the learner's own line goes last, so the 3 attempts share everything before it | 96.7–97.1% of prompt tokens already computed (vLLM's counters) | [RESULTS.md](RESULTS.md) |
 | **fp8 weights** for Qwen3-4B on the L4 | fits the chat model, Whisper and the KV cache on one 24 GB GPU | `deploy/modal_vllm.py` |
 | **Admission control** at 16 turns per GPU | full replies 71% → 90–92% under 64-learner load | `deploy/modal_vllm.py` |

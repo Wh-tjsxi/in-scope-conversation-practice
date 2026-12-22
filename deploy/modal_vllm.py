@@ -81,12 +81,20 @@ SWITCHES = {name: os.environ.get(name, default) for name, default in
              # Admission control: 16 turns in progress, then 429. "0" switches it off. First set to 24 by Little's law
              # with shared word lists (25.7 turns/s x 0.853 s = 22); with each learner's own words (2026-12-22, 64
              # learners, 1 L4) full replies were 90-92% at 16 vs 83% at 20 and 71% at 24, so 16.
-             ("SCENE_MAX_TURNS", "16"))}
+             ("SCENE_MAX_TURNS", "16"),
+             # Attempts per turn, tokens per attempt, scope-constrained decoding (scene_practice/scope_grammar.py) and
+             # extra `vllm serve` flags (space-separated). Defaults = today's behaviour.
+             ("SCENE_ATTEMPTS", "3"), ("SCENE_MAX_TOKENS", "60"), ("SCENE_CONSTRAIN", "0"), ("SCENE_VLLM_ARGS", ""))}
+# A test copy may change its race settings while running (POST /test-settings); the live app never can.
+SWITCHES["SCENE_TEST_KNOBS"] = "1" if TEST_NAME and os.environ.get("SCENE_TEST_KNOBS") == "1" else "0"
 
 if QUANT not in ("", "fp8_per_tensor"):
     raise SystemExit('SCENE_QUANT must be "" or "fp8_per_tensor"')
-if REGION not in ("", "us", "eu", "ap"):
-    raise SystemExit('SCENE_REGION must be "", "us", "eu" or "ap"')
+# "us-east" is a narrow region (Modal bills 1.75x, not 1.15x; modal.com/docs/guide/region-selection): the GPU then sits
+# by the web endpoint's ingress (*.us-east.modal.run). With "us", a test copy landed in us-west on 2026-12-22 and every
+# turn paid ~300 ms more travel (proofs/capacity/VERDICT.md).
+if REGION not in ("", "us", "eu", "ap", "us-east"):
+    raise SystemExit('SCENE_REGION must be "", "us", "eu", "ap" or "us-east"')
 if MAX_GPUS < 1:
     raise SystemExit("SCENE_MAX_GPUS must be 1 or more")
 # Autoscaling. Our own admission control (SCENE_MAX_TURNS) answers 429 within milliseconds once that many turns are in
@@ -176,6 +184,7 @@ def start_everything() -> None:
                "--gpu-memory-utilization", os.environ.get("SCENE_CHAT_MEMORY", "0.9")]
     if QUANT:
         command += ["--quantization", QUANT]
+    command += os.environ.get("SCENE_VLLM_ARGS", "").split()     # from SECRETS, e.g. "--max-num-seqs 128"
     started = time.monotonic()
     subprocess.Popen(command, env=model_env)
 

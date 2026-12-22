@@ -1,0 +1,26 @@
+file | learners | think | turns | client p50/p95 | server p95 | model lines % | full % | model lines/s | gen tok/s | gen tok per served line | told busy | errors | settings
+base-nonstop-16.jsonl | 16 | 0 | 1312 | 739/1018 | 917 | 98.3 | 91.2 | 20.95 | 480.6 | 22.9 | 0 | {} | default
+base-pace-128-stag.jsonl | 128 | 9.0 | 1396 | 643/1082 | 906 | 98.9 | 93.0 | 9.86 | 246.9 | 25.1 | 5 | {} | default
+base-pace-144.jsonl | 144 | 9.0 | 1936 | 752/3612 | 935 | 98.9 | 93.0 | 11.85 | 295.0 | 24.9 | 118 | {} | default
+base-pace-192.jsonl | 192 | 9.0 | 2299 | 1589/9114 | 1004 | 97.0 | 77.2 | 13.2 | 292.9 | 22.2 | 1192 | {'429': 11} | default
+base-pace-96-stag.jsonl | 96 | 9.0 | 1092 | 460/719 | 613 | 98.9 | 92.5 | 8.01 | 206.0 | 25.7 | 0 | {} | default
+base-pace-96.jsonl | 96 | 9.0 | 1340 | 548/2817 | 1001 | 98.7 | 88.9 | 8.12 | 204.4 | 25.2 | 47 | {} | default
+con1-nonstop-28.jsonl | 28 | 0.0 | 2444 | 675/990 | 825 | 96.4 | 90.2 | 38.12 | 318.9 | 8.4 | 0 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+con1-nonstop-32.jsonl | 32 | 0.0 | 2636 | 734/1007 | 775 | 96.6 | 89.8 | 40.92 | 338.4 | 8.3 | 0 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+con1-nonstop-40.jsonl | 40 | 0.0 | 2620 | 857/1474 | 836 | 96.5 | 89.7 | 40.4 | 339.3 | 8.4 | 376 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+con1-pace-192.jsonl | 192 | 9.0 | 2144 | 627/909 | 578 | 96.9 | 91.0 | 15.04 | 125.8 | 8.4 | 0 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+con1-pace-224.jsonl | 224 | 9.0 | 2364 | 880/1636 | 1001 | 87.9 | 72.6 | 15.08 | 125.9 | 8.3 | 20 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+con1-pace-256.jsonl | 256 | 9.0 | 2664 | 1082/1742 | 1003 | 55.0 | 34.3 | 10.62 | 94.9 | 8.9 | 161 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+final-nonstop-32.jsonl | 32 | 0.0 | 2800 | 692/947 | 683 | 96.2 | 91.5 | 43.57 | 367.6 | 8.4 | 0 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+final-pace-224.jsonl | 224 | 9.0 | 2444 | 623/1065 | 641 | 96.3 | 92.0 | 17.16 | 144.2 | 8.4 | 0 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+final-pace-256.jsonl | 256 | 9.0 | 2760 | 715/1460 | 861 | 95.3 | 88.9 | 18.8 | 157.8 | 8.4 | 42 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+kvfp8-con1-nonstop-28.jsonl | 28 | 0.0 | 1932 | 869/1219 | 596 | 96.5 | 92.1 | 29.73 | 247.1 | 8.3 | 0 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+kvfp8-con1-pace-224.jsonl | 224 | 9.0 | 2344 | 927/1956 | 792 | 96.0 | 91.1 | 16.05 | 134.5 | 8.4 | 22 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+lever-att1.jsonl | 32 | 0.0 | 2676 | 725/956 | 749 | 93.9 | 86.4 | 40.49 | 349.1 | 8.6 | 0 | {} | att=1 con=False tok=60 maxturns=0 busy=0/2
+lever-att2.jsonl | 32 | 0.0 | 1804 | 1137/1311 | 1006 | 94.7 | 65.9 | 27.23 | 441.9 | 16.2 | 0 | {} | att=2 con=False tok=60 maxturns=0 busy=0/2
+lever-att3-tok24.jsonl | 32 | 0.0 | 1664 | 1172/1358 | 1012 | 69.9 | 13.9 | 18.52 | 363.1 | 19.6 | 0 | {} | att=3 con=False tok=24 maxturns=0 busy=0/2
+lever-att3.jsonl | 32 | 0.0 | 1792 | 1083/1223 | 1013 | 48.3 | 5.1 | 13.76 | 285.0 | 20.7 | 0 | {} | att=3 con=False tok=60 maxturns=0 busy=0/2
+lever-con1.jsonl | 32 | 0.0 | 2672 | 725/962 | 738 | 97.1 | 90.3 | 41.71 | 345.1 | 8.3 | 0 | {} | att=1 con=True tok=60 maxturns=0 busy=0/2
+lever-con2.jsonl | 32 | 0.0 | 1916 | 1079/1191 | 1010 | 94.4 | 55.7 | 28.59 | 439.8 | 15.4 | 0 | {} | att=2 con=True tok=60 maxturns=0 busy=0/2
+west-kvfp8-con1-pace-224.jsonl | 224 | 9.0 | 2460 | 780/1341 | 623 | 96.1 | 91.5 | 17.0 | 144.3 | 8.5 | 5 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2
+west-kvfp8-con1-pace-256.jsonl | 256 | 9.0 | 2672 | 896/2061 | 850 | 95.9 | 90.7 | 18.65 | 157.3 | 8.4 | 170 | {} | att=1 con=True tok=60 maxturns=32 busy=0/2

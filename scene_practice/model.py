@@ -35,7 +35,7 @@ class ManyStream(Protocol):
 
 
 class Model(Protocol):
-    def stream(self, system: str, user: str, max_tokens: int) -> Stream: ...
+    def stream(self, system: str, user: str, max_tokens: int, regex: str | None = None) -> Stream: ...
     def stream_many(self, system: str, user: str, max_tokens: int, n: int) -> ManyStream: ...
 
 
@@ -49,8 +49,12 @@ class VllmModel:
         self._http = httpx.AsyncClient(timeout=httpx.Timeout(timeout_seconds), transport=transport,
                                        limits=httpx.Limits(max_connections=256, max_keepalive_connections=64))
 
-    def stream(self, system: str, user: str, max_tokens: int) -> "VllmStream":
-        return VllmStream(self._http, self._url, self._headers, self._body(system, user, max_tokens))
+    def stream(self, system: str, user: str, max_tokens: int, regex: str | None = None) -> "VllmStream":
+        """regex: the line must match it (vLLM structured outputs, docs/features/structured_outputs.md in 0.35.0)."""
+        body = self._body(system, user, max_tokens)
+        if regex:
+            body["structured_outputs"] = {"regex": regex}
+        return VllmStream(self._http, self._url, self._headers, body)
 
     def stream_many(self, system: str, user: str, max_tokens: int, n: int) -> "VllmStream":
         """n replies to ONE prompt: vLLM reads the prompt once and the n replies share it."""
