@@ -23,7 +23,11 @@ def limits(guest=(100, 100), signed_in=(100, 100), pool_minutes=1000.0, clock=No
 
 
 def refuse(limit, visitor="1.2.3.4", signed_in=False, turn=True, gpu="scene"):
-    return asyncio.run(limit.refuse(visitor, signed_in, turn, gpu))
+    async def go():
+        refused = await limit.refuse(visitor, signed_in, turn, gpu)
+        await limit.flush()                     # the pool is saved in the background
+        return refused
+    return asyncio.run(go())
 
 
 def test_the_per_minute_limit_counts_every_request_and_frees_up_after_a_minute():
@@ -132,3 +136,38 @@ def test_the_pool_is_kept_in_the_store_so_a_new_container_continues_it():
     pool = (WAKE_SECONDS + IDLE_SECONDS) / 60
     assert refuse(limits(pool_minutes=pool, store=store)) is None
     assert refuse(limits(pool_minutes=pool, store=store))[0] == "pool_day"   # a fresh Limits, the same store
+
+
+class CountingStore(MemoryStore):
+    def __init__(self, fail_puts: int = 0) -> None:
+        super().__init__()
+        self.gets, self.fail_puts = 0, fail_puts
+
+    async def get(self, key):
+        self.gets += 1
+        return await super().get(key)
+
+    async def put(self, key, value):
+        if self.fail_puts:
+            self.fail_puts -= 1
+            raise ConnectionError("store down")
+        await super().put(key, value)
+
+
+def test_the_store_is_read_once_a_day_per_container_not_on_every_request():
+    clock, store = Clock(), CountingStore()
+    limit = limits(clock=clock, store=store)
+    for _ in range(3):
+        assert refuse(limit) is None
+    assert store.gets == 1
+    clock.now += DAY
+    assert refuse(limit) is None and store.gets == 2           # a new UTC day: its own pool
+
+
+def test_a_pool_update_the_store_missed_is_saved_with_the_next_request():
+    clock, store = Clock(), CountingStore(fail_puts=1)
+    limit = limits(clock=clock, store=store)
+    assert refuse(limit) is None and store.data == {}
+    clock.now += 200
+    assert refuse(limit) is None
+    assert store.data[f"pool-{time.strftime('%Y-%m-%d', time.gmtime(NOON))}"]["awake"] == 200 + IDLE_SECONDS

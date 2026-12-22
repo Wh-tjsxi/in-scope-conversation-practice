@@ -67,6 +67,33 @@ class Limits:
         self._recent: dict[str, deque] = defaultdict(deque)
         self._today: dict[tuple[str, str], int] = defaultdict(int)
         self._lock = asyncio.Lock()
+        # Today's pool, read from the store once per container and day, then kept here: the site runs ONE container
+        # (deploy/modal_site.py max_containers=1), so it is the only writer. Writes go to the store in the background,
+        # in order, latest value last: a Modal Dict get + put took 210-330 ms (measured 2026-12-22), on every line.
+        self._pools: dict[str, dict] = {}
+        self._unsaved: dict[str, dict] = {}
+        self._saver: asyncio.Task | None = None
+
+    async def flush(self) -> None:
+        """Wait until every pool update is in the store."""
+        while self._saver is not None and not self._saver.done():
+            await self._saver
+
+    def _save(self, key: str, pool: dict) -> None:
+        self._unsaved[key] = pool
+        if self._saver is None or self._saver.done():
+            self._saver = asyncio.create_task(self._save_all())
+
+    async def _save_all(self) -> None:
+        while self._unsaved:
+            key, pool = next(iter(self._unsaved.items()))
+            try:
+                await self.store.put(key, pool)
+            except Exception as problem:                # kept in _unsaved: the next request tries again
+                print(f"limits: the pool could not be saved ({type(problem).__name__}); trying again later")
+                return
+            if self._unsaved.get(key) is pool:          # not replaced by a newer value meanwhile
+                del self._unsaved[key]
 
     def _day(self, now: float) -> str:
         return time.strftime("%Y-%m-%d", time.gmtime(now))
@@ -91,7 +118,10 @@ class Limits:
         if turn and self._today[(day, visitor)] >= per_day:
             return "visitor_day", _to_midnight(now)
         async with self._lock:                         # one website container: no two requests update the pool at once
-            pool = await self.store.get(f"pool-{day}") or {"awake": 0.0, "until": 0.0}
+            key = f"pool-{day}"
+            if key not in self._pools:                 # first request today in this container: continue the stored pool
+                self._pools = {key: await self.store.get(key) or {"awake": 0.0, "until": 0.0}}
+            pool = self._pools[key]
             if pool["awake"] >= self.pool_seconds:
                 return "pool_day", _to_midnight(now)
             for name in (gpu,) if isinstance(gpu, str) else gpu:
@@ -103,7 +133,8 @@ class Limits:
                     end = now + idle
                     added, until = max(0.0, end - until), max(end, until)
                 pool = {**pool, "awake": pool["awake"] + added, field: until}
-            await self.store.put(f"pool-{day}", pool)
+            self._pools[key] = pool
+            self._save(key, pool)
         recent.append(now)
         if turn:
             self._today[(day, visitor)] += 1

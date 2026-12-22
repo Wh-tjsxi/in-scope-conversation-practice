@@ -47,6 +47,10 @@ MAX_TURN_JSON = 80_000
 # Connections to the GPUs stay open between lines (httpx closes idle ones after 5 s; a learner speaks every ~10 s), so
 # a line does not pay a new TLS handshake.
 KEEPALIVE_S = 300.0
+# A spoken turn's answer must reach the page piece by piece (heard, line, then the voice as it is made). Modal's web
+# proxy zstd-compresses this content type for browsers and holds the stream until it ends (measured 2026-12-22, Chrome
+# and WebKit: all pieces in one chunk at the end; with "identity" each piece arrives as sent). "identity" = sent as is.
+STREAM_HEADERS = {"cache-control": "no-store", "content-encoding": "identity"}
 
 
 REGIONS = ("us", "eu", "ap")
@@ -199,7 +203,7 @@ def create_site(api_url: str, token: str, transport: httpx.AsyncBaseTransport | 
             headers = {"Retry-After": answer.headers["retry-after"]} if "retry-after" in answer.headers else None
             return Response(content, answer.status_code, media_type=answer.headers.get("content-type"), headers=headers)
         return StreamingResponse(answer.aiter_raw(), media_type=TURN_TYPE, background=BackgroundTask(answer.aclose),
-                                 headers={"cache-control": "no-store"})
+                                 headers=STREAM_HEADERS)
 
     @site.api_route("/api/{path:path}", methods=["GET", "POST"])
     async def pass_on(path: str, request: Request) -> Response:
