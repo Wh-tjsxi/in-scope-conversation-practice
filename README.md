@@ -94,6 +94,8 @@ curl -X POST $URL/talk -H "Authorization: Bearer $TOKEN" -H "Content-Type: appli
 | `scene_practice/wordlist.py` | how common a word is (wordfreq behind one function, replaceable) |
 | `web/static/lesson/` | reads a lesson file IN the browser: text, PDF (pdf.js), photo (Tesseract.js), one module each |
 | `web/static/signup/` | asks a guest to sign up once, after their first conversation ends |
+| `scene_practice/hearing.py` | speaking: the learner's spoken line (16 kHz WAV, ≤ 15 s) -> text, behind one `Hearing` interface; today Whisper large-v3-turbo on vLLM, on the chat GPU |
+| `web/static/speak/` | speaking first on the page: `record.js` (mic -> 16 kHz WAV, any browser), `server.js` / `device.js` (two `transcribe(blob, language)` implementations), `speak.js` (picks one: `?speech=device`) |
 | `scene_practice/app.py` | the web API (token on every route but `/health`) |
 | `deploy/modal_vllm.py` | the deployment |
 | `bench/` | the 96-turn test, the load test, raw results |

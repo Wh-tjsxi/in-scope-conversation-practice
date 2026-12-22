@@ -22,6 +22,7 @@ Serving choices, each measured (docs/RESULTS.md):
 
 import os
 import subprocess
+import threading
 import time
 import urllib.request
 from pathlib import Path
@@ -31,7 +32,10 @@ import modal
 # "" = Modal places it (today's app). "us", "eu" or "ap" pins a region (Modal bills 1.15x) and gives that region its
 # own app, its own Volume and its own learners (a Modal Dict, shared by all of that app's containers).
 REGION = os.environ.get("SCENE_REGION", "")
-SUFFIX = f"-{REGION}" if REGION else ""
+# SCENE_TEST_NAME=<name>: a temporary copy for measurements ("scene-practice-vllm-<name>", its own Volume, its own
+# learners), so a test never touches the live app. Stop it with: modal app stop --yes scene-practice-vllm-<name>
+TEST_NAME = os.environ.get("SCENE_TEST_NAME", "")
+SUFFIX = (f"-{REGION}" if REGION else "") + (f"-{TEST_NAME}" if TEST_NAME else "")
 APP_NAME = "scene-practice-vllm" + SUFFIX
 LEARNERS = f"modal-dict:scene-practice-learners{SUFFIX}"   # read by scene_practice/dictionary.py:open_dictionary
 # GPU containers at most. Each awake one is billed; 1 keeps today's cost ceiling. The user picks the number.
@@ -50,6 +54,19 @@ MAX_MODEL_LEN = 8192                    # rules + the learner's words + the talk
 MAX_CONCURRENT_TURNS = 128              # requests the proxy hands this container at once; each is one turn
 CACHE_DIR = "/cache"
 ROOT = Path(__file__).resolve().parent.parent
+# The learner's speech -> text (POST /learners/{id}/hear), on THIS GPU, as a second vLLM process: the chat container
+# is awake whenever a learner is talking, so a spoken line never waits for another GPU to wake (docs/RESULTS.md,
+# "Speaking"). Whisper large-v3-turbo: MIT licence, 809M parameters (1.6 GB in 16-bit); vLLM 0.35.0 lists it as a
+# supported transcription model (docs/models/supported_models.md, docs/serving/online_serving/speech_to_text.md).
+ASR = os.environ.get("SCENE_ASR", "1") == "1"
+ASR_MODEL = "openai/whisper-large-v3-turbo"
+ASR_REVISION = "41f01f3fe87f28c78e2fbf8b568835947dd65ed9"
+ASR_DIR = "/asr-model"
+ASR_PORT = 8002                         # inside the container only
+# Each vLLM process takes a share of the GPU's memory (vLLM's --gpu-memory-utilization; 0.9 is its default, used when
+# the chat model is alone). With speech recognition: chat 0.75 + speech 0.15, measured in docs/RESULTS.md.
+CHAT_MEMORY = os.environ.get("SCENE_CHAT_MEMORY", "0.75" if ASR else "0.9")
+ASR_MEMORY = os.environ.get("SCENE_ASR_MEMORY", "0.15")
 SAMPLE_LOAD = os.environ.get("SCENE_SAMPLE_LOAD", "0")              # "1": log CPU and GPU use each busy second
 # Settings passed to the API (scene_practice/app.py:app_from_env). Fewer tries when busy is ON by default (2 tries
 # from 40 running requests; 2026-12-22 test: backups 21% -> 5% at 32 learners); the others are off unless set.
@@ -92,6 +109,11 @@ image = (
     # Real-word check for study material (scene_practice/material.py). Its own last layer, so the vLLM and model
     # layers above stay as built.
     .uv_pip_install("wordfreq==3.1.1")
+    # Speech recognition: vLLM's audio extras (decoding and resampling for /v1/audio/transcriptions) and Whisper's
+    # weights, pinned, in the image (a wake downloads nothing). Own layers, after the ones above.
+    .uv_pip_install(f"vllm[audio]=={VLLM_VERSION}")
+    .run_commands(f"python -c \"from huggingface_hub import snapshot_download; "
+                  f"snapshot_download('{ASR_MODEL}', revision='{ASR_REVISION}', local_dir='{ASR_DIR}')\"")
     .add_local_python_source("scene_practice")
     .add_local_dir(ROOT / "scenes", "/app/scenes")
     .add_local_file(ROOT / "deploy" / "load_sampler.py", "/app/load_sampler.py")
@@ -101,7 +123,9 @@ app = modal.App(APP_NAME)
 
 # SCENE_DICTIONARY goes in as an environment variable: inside the container this file is imported again without
 # SCENE_REGION, so LEARNERS must not be recomputed there.
-SECRETS = [modal.Secret.from_name("scene-model-token"), modal.Secret.from_dict({**SWITCHES, "SCENE_DICTIONARY": LEARNERS})]
+SECRETS = [modal.Secret.from_name("scene-model-token"),
+           modal.Secret.from_dict({**SWITCHES, "SCENE_DICTIONARY": LEARNERS, "SCENE_ASR": "1" if ASR else "0",
+                                   "SCENE_CHAT_MEMORY": CHAT_MEMORY, "SCENE_ASR_MEMORY": ASR_MEMORY})]
 # "web": Modal's web endpoint (today's, measured). "server": Modal's newer Servers (@app.server), which skip the web
 # endpoint's queueing layer; an A/B experiment, not yet measured. Above max_concurrency a Server answers 429.
 ENTRY = os.environ.get("SCENE_ENTRY", "web")
@@ -138,22 +162,46 @@ def start_everything() -> None:
     if os.environ.get("SCENE_SAMPLE_LOAD") == "1":
         subprocess.Popen(["python", "/app/load_sampler.py"])
     model_env = dict(os.environ, VLLM_API_KEY=token)
+    asr = os.environ.get("SCENE_ASR") == "1"         # from SECRETS: this file is re-imported here without local env
     command = ["vllm", "serve", MODEL_DIR, "--served-model-name", "partner", "--host", "127.0.0.1",
-               "--port", str(MODEL_PORT), "--max-model-len", str(MAX_MODEL_LEN), "--enable-prefix-caching"]
+               "--port", str(MODEL_PORT), "--max-model-len", str(MAX_MODEL_LEN), "--enable-prefix-caching",
+               "--gpu-memory-utilization", os.environ.get("SCENE_CHAT_MEMORY", "0.9")]
     if QUANT:
         command += ["--quantization", QUANT]
+    started = time.monotonic()
     subprocess.Popen(command, env=model_env)
 
     # The API opens its port only once the model answers, so no request ever meets a half-started model.
     deadline = time.monotonic() + 14 * 60
     _wait_for(f"http://127.0.0.1:{MODEL_PORT}/health", deadline, "vLLM did not start")
+    print(f"start: chat model up after {time.monotonic() - started:.1f} s", flush=True)
+    if asr:
+        # Started only now: each vLLM process sizes itself from the memory it sees free, so they start one after the
+        # other. The chat (and the API) does not wait for it: the scene's first line is the partner's, and /hear
+        # answers 503 + Retry-After (the page retries) for the few seconds until this one is up.
+        subprocess.Popen(["vllm", "serve", ASR_DIR, "--served-model-name", "hearing", "--host", "127.0.0.1",
+                          "--port", str(ASR_PORT), "--gpu-memory-utilization", os.environ.get("SCENE_ASR_MEMORY", "0.15"),
+                          "--max-num-seqs", "32"],
+                         env=dict(model_env, VLLM_MAX_AUDIO_CLIP_FILESIZE_MB="1"))
+        threading.Thread(target=_report_ready, args=(f"http://127.0.0.1:{ASR_PORT}/health", started), daemon=True).start()
 
     api_env = dict(os.environ, SCENE_MODEL_URL=f"http://127.0.0.1:{MODEL_PORT}", SCENE_API_TOKEN=token,
                    SCENE_SCENES_DIR="/app/scenes")   # SCENE_DICTIONARY comes from SECRETS
+    if asr:
+        api_env["SCENE_ASR_URL"] = f"http://127.0.0.1:{ASR_PORT}"
     subprocess.Popen(["uvicorn", "scene_practice.app:app_from_env", "--factory", "--host", "0.0.0.0",
                       "--port", str(API_PORT), "--no-access-log"], env=api_env)
     # A Server counts as started when this returns, so it returns only once the API answers.
     _wait_for(f"http://127.0.0.1:{API_PORT}/health", deadline, "the API did not start")
+
+
+def _report_ready(url: str, started: float) -> None:
+    """Logs when speech recognition answers (its start time, for docs/RESULTS.md); never raises."""
+    try:
+        _wait_for(url, time.monotonic() + 10 * 60, "speech recognition did not start")
+        print(f"start: speech recognition up after {time.monotonic() - started:.1f} s", flush=True)
+    except RuntimeError as problem:
+        print(f"start: {problem}", flush=True)
 
 
 def _wait_for(url: str, deadline: float, failure: str) -> None:

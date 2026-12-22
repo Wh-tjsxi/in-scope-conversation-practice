@@ -41,11 +41,31 @@ COUNTERS = ("vllm:prompt_tokens_total", "vllm:generation_tokens_total", "vllm:pr
             "vllm:prefix_cache_hits_total", "vllm:num_preemptions_total")
 
 
-async def play_talk(http: httpx.AsyncClient, learner_id: str, talk: dict, think: float = 0.0) -> list[dict]:
+async def hear_once(http: httpx.AsyncClient, learner_id: str, clip: bytes) -> dict:
+    """--hear: the learner SAYS the line first, as on the page (a clip to /hear, timed), then it is sent as text."""
+    sent = time.monotonic()
+    try:
+        answer = await http.post(f"/learners/{learner_id}/hear", params={"language": "en"}, content=clip,
+                                 headers={"Content-Type": "audio/wav"})
+    except httpx.HTTPError as problem:
+        return {"hear_error": type(problem).__name__, "hear_ms": int((time.monotonic() - sent) * 1000)}
+    row = {"hear_ms": int((time.monotonic() - sent) * 1000)}
+    if answer.status_code != 200:
+        row["hear_error"] = answer.status_code
+    else:
+        row["asr_ms"] = answer.json()["asr_ms"]
+    return row
+
+
+async def play_talk(http: httpx.AsyncClient, learner_id: str, talk: dict, think: float = 0.0,
+                    clips: list[bytes] | None = None) -> list[dict]:
     """The partner opens, then answers each of the learner's three lines: 4 timed turns."""
     conversation, rows = [], []
     for learner_line in [None] + talk["lines"]:
+        heard = {}
         if learner_line is not None:
+            if clips:
+                heard = await hear_once(http, learner_id, random.choice(clips))
             conversation.append({"who": "learner", "text": learner_line})
         sent = time.monotonic()
         retries, waited = 0, 0.0
@@ -77,7 +97,7 @@ async def play_talk(http: httpx.AsyncClient, learner_id: str, talk: dict, think:
         turn["retry_wait_ms"] = int(waited * 1000)                         # time spent waiting to try again
         turn["last_try_ms"] = int((time.monotonic() - tried) * 1000)      # the attempt that got in: travel + API
         conversation = conversation + [{"who": "partner", "text": turn["line"]}]
-        rows.append({"talk": talk["name"], "level": talk["level"], "learner_said": learner_line or "", **turn})
+        rows.append({"talk": talk["name"], "level": talk["level"], "learner_said": learner_line or "", **turn, **heard})
         if think:                       # a real person hears the reply, then answers (spoken or typed)
             await asyncio.sleep(think * (0.5 + random.random()))
     return rows
@@ -127,6 +147,9 @@ def summarise(all_rows: list[dict], seconds: float, before: dict, after: dict) -
         "turns_per_second": round(len(rows) / seconds, 2),
         "model_lines_per_second": round(sum(1 for row in rows if row["source"] != "backup") / seconds, 2),
         "full_replies_per_second": round(sum(1 for row in rows if row["source"] == "race") / seconds, 2),
+        "hear_ms": spread([row["hear_ms"] for row in all_rows if "hear_ms" in row and "hear_error" not in row]),
+        "asr_ms": spread([row["asr_ms"] for row in all_rows if "asr_ms" in row]),
+        "hear_errors": dict(Counter(str(row["hear_error"]) for row in all_rows if "hear_error" in row)),
         "turns_told_busy": sum(1 for row in all_rows if row.get("retries")),
         "busy_retries": sum(row.get("retries", 0) for row in all_rows),
         "server": {
@@ -148,7 +171,10 @@ async def main() -> None:
     parser.add_argument("--unique-words", action="store_true",
                         help="load: each learner has their own word list (level list + 5 extra words), as real users "
                              "do, so prompts differ and the prefix cache is not flattered by two shared lists")
+    parser.add_argument("--hear", type=Path, help="load/replay: a folder of clips (bench/speak_clips.py); each learner "
+                        "line is first spoken: an English clip to /learners/{id}/hear, timed, then the line to /talk")
     args = parser.parse_args()
+    clips = ([path.read_bytes() for path in sorted(args.hear.glob("en-*.wav"))] if args.hear else None)
     talks = json.loads((HERE / "talks.json").read_text(encoding="utf-8"))["talks"]
     learners = json.loads((HERE / "learners.json").read_text(encoding="utf-8"))
 
@@ -168,7 +194,7 @@ async def main() -> None:
         rows: list[dict] = []
         if args.mode == "replay":
             for talk in talks:
-                rows += await play_talk(http, f"bench-{talk['level']}", talk)
+                rows += await play_talk(http, f"bench-{talk['level']}", talk, clips=clips)
         else:
             stop_at = started + args.seconds
 
@@ -189,7 +215,7 @@ async def main() -> None:
                 index = number
                 while time.monotonic() < stop_at:
                     talk = talks[index % len(talks)]
-                    rows.extend(await play_talk(http, learner_id(talk["level"], number), talk, args.think))
+                    rows.extend(await play_talk(http, learner_id(talk["level"], number), talk, args.think, clips))
                     index += args.learners
 
             await asyncio.gather(*(learner(number) for number in range(args.learners)))
@@ -200,7 +226,8 @@ async def main() -> None:
     if args.mode == "load":
         learner_count = args.learners
     summary = summarise(rows, seconds, before, after)
-    summary.update({"mode": args.mode, "learners": learner_count, "seconds": round(seconds, 1), "think": args.think})
+    summary.update({"mode": args.mode, "learners": learner_count, "seconds": round(seconds, 1), "think": args.think,
+                    "hear": bool(clips)})
     out = HERE / "results" / f"{args.mode}-{learner_count}-{int(time.time())}.jsonl"
     out.parent.mkdir(exist_ok=True)
     with out.open("w", encoding="utf-8") as file:

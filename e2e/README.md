@@ -26,9 +26,13 @@ Scenarios (all by default, in this order):
 | `B-public` | public | a guest plays until the 9th line is refused; uses up this address's guest day     | 8 (+1)    |
 | `P-paste-en`, `P-paste-zh` | local | paste a lesson (with an injection line) -> plan -> remove a word -> practise: scope, goal marks, a used lesson word is learned, sign-up prompt at goodbye | 5 each |
 | `P-pdf-en/zh`, `P-photo-en/zh` | local | a PDF / photo of a lesson (made by Chrome at run time) is read in the browser; only text is sent; plan equals the one from the exact text; read time and recall logged | 0 |
+| `spoken-conversation-en`, `-zh` | local | a whole conversation SPOKEN: 12 learner clips (`E2E_CLIPS`, made by `bench/speak_clips.py`) said into a fake mic, heard on the server (`/hear`), shown and sent, answered aloud; per turn "stops speaking -> partner's first sound" and its parts; `<name>-with-audio.mp4` has the learner's AND the partner's voice | 13 + voice + speech recognition |
 | `D-signup` | local | canned `/talk`: prompt after the first conversation ends, real allowance text, button opens sign-in, never again (also after reload) | 0 |
 
 Nothing plays sound: every scenario stubs `speechSynthesis` and routes Web Audio through a gain of 0 (SILENCE in run.js).
+The fake microphone is fed in the page (FAKE_MIC in run.js): Chrome's `--use-file-for-fake-audio-capture` restarts its
+file at every new recording, so one file could only ever say the same line. Chrome runs with `--use-fake-ui-for-media-stream`
+and `--use-fake-device-for-media-stream` (permission granted, no real microphone used).
 
 Other settings: `E2E_LOCAL`, `E2E_PUBLIC` (site addresses), `CHROME` (browser path).
 Output in `E2E_OUT`: `<scenario>.mp4`, screenshots of every non-passing check, `run-<time>.log`, `results-<time>.json`.
