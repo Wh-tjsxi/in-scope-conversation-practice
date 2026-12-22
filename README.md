@@ -5,6 +5,7 @@
 <p align="center">
   <a href="https://wh-tjsxi--scene-practice-site-serve.us-east.modal.run"><b>▶&nbsp; Start talking now: free, no sign-up</b></a>
   &nbsp;·&nbsp; English ⇄ 中文 &nbsp;·&nbsp; <a href="#中文简介">中文简介</a>
+  &nbsp;·&nbsp; <a href="#for-engineers-how-its-built">How it's built</a> &nbsp;·&nbsp; <a href="#how-many-learners-it-supports">Capacity</a> &nbsp;·&nbsp; <a href="#limits-today">Limits</a>
 </p>
 
 ---
@@ -98,6 +99,101 @@ xychart-beta
 ```
 
 The line at 1000 ms is the hard stop: no learner ever waits longer than that for the server, whatever the load.
+
+## How many learners it supports
+
+**Measured** (load tests from Modal's cloud, learners talking **non-stop**: the next line goes out the moment the
+partner answers, a worst case; [RESULTS.md](docs/RESULTS.md)):
+
+| Learners talking at once, one L4 | Whole line p95 | Lines from the model | Verdict |
+|---|---|---|---|
+| 1 | 431 ms | 95% | |
+| 8 | 582 ms | 94% | comfortable |
+| **16** | **830 ms** | **94%** | **the design point** |
+| 32 | 1,223 ms | 72% | GPU full; the 1.0 s hard stop holds, more backup lines |
+| 64 | 1,281 ms | 10% | overloaded |
+
+- **Admission control at 16 turns in progress per GPU**, then "busy, try again" (HTTP 429, answered in
+  milliseconds). With every learner on their own word list, full replies were 90–92% at 16, against 83% at 20 and
+  71% at 24, so 16 it is (`deploy/modal_vllm.py`).
+- **Up to 2 chat GPUs** (`SCENE_MAX_GPUS`): about **32 non-stop learners at once**. *Estimate:* scaling to the
+  second GPU has not been load-tested.
+- **Real learners pause** to listen, think and speak, so each one uses a fraction of a non-stop learner's GPU time.
+  *Not measured yet*: the number of real learners per GPU is the next test to run.
+- **Daily ceiling, set on purpose:** all visitors share **$10 of GPU time a day** (809 L4-minutes, counted across the
+  chat and voice GPUs), then the site says "come back tomorrow". Per visitor: 30 partner lines a day and 6 requests a
+  minute for guests, 60 a day for signed-in learners (`deploy/modal_site.py`).
+
+## How to scale out and up
+
+An L4 costs about **$0.74 an hour** on Modal ($0.000206/s; 1.15× when pinned to a region), billed only while awake.
+One L4 serves the design point of **16 learners talking non-stop** (measured above).
+
+**Scale out (more GPUs of the same kind):**
+
+| Lever | How | What it buys | Cost | Status |
+|---|---|---|---|---|
+| More chat GPUs | `SCENE_MAX_GPUS=N` (default 2); Modal adds a GPU when one holds 16 turns | about 16 non-stop learners per extra GPU | +$0.74/h per GPU, only while busy | one setting; scaling past 1 GPU not yet load-tested |
+| Speech recognition on its own GPU | `SCENE_ASR=0` on the chat app + a Whisper-only app | removes the 92% → 54% contention in a speaking flood | +1 L4 while awake, and one more wake | small build |
+| More voice GPUs | raise `max_containers` in `deploy/modal_tts.py` (now 1) | voice for many learners at once | +$0.74/h per GPU | one setting; voice load not yet measured |
+| More regions | `SCENE_REGION=eu` / `ap` deploys a copy near learners there | less network time for far-away learners | per region | supported; each region keeps its own learners today |
+| Bigger daily budget | `POOL_MINUTES` in `deploy/modal_site.py` (809 = $10/day) | more learner-hours a day | $10/day per 809 GPU-minutes | one setting |
+
+**Scale up (more from each GPU, or a bigger GPU):**
+
+| Lever | What it buys | Status |
+|---|---|---|
+| Fewer attempts per turn when busy (3 → 2; `SCENE_BUSY_ATTEMPTS`) | a third fewer attempts per turn under load (GPU saving not measured separately) | built, on by default when busy |
+| A bigger GPU (L40S, A100, H100) | more memory for more turns in flight, faster decoding | *not measured*; one-line `gpu=` change, check Modal's price page per hour |
+| Speculative decoding in vLLM | faster lines on the same GPU | *not tried* |
+| Modal GPU memory snapshots | cold start from ~2 min toward seconds, so fewer learners ever wait | *not tried*; the next lever in [RESULTS.md](docs/RESULTS.md) |
+| Keep GPUs warm in busy hours (`min_containers=1` on a schedule) | no cold start in those hours | $0.74/h per GPU kept warm (~$36/day for chat + voice all day) |
+
+**Where the next bottleneck is:** at 32 non-stop learners on one L4, the GPU is busy almost every second while the
+API's Python process stays far from a full core ([RESULTS.md](docs/RESULTS.md)), so more or faster GPUs come before
+any rewrite of the API.
+
+## Optimizations, and what each bought
+
+| What | Before → after | Evidence |
+|---|---|---|
+| API runs **next to vLLM** in the GPU container (localhost instead of Modal's proxy) | 32 learners: 1,903 of 1,920 lines were backups → 1,388 lines from the model | [RESULTS.md](docs/RESULTS.md) "How it got there" |
+| **3 attempts race**, each checked word by word as it streams; the first clean line wins; hard stop at 1.0 s | 0 of 7,772 lines outside the learner's words; no learner waits past 1.0 s | [DESIGN.md](docs/DESIGN.md) |
+| **Prefix caching**: the learner's own line goes last, so the 3 attempts share everything before it | 96.7–97.1% of prompt tokens already computed (vLLM's counters) | [RESULTS.md](docs/RESULTS.md) |
+| **fp8 weights** for Qwen3-4B on the L4 | fits the chat model, Whisper and the KV cache on one 24 GB GPU | `deploy/modal_vllm.py` |
+| **Admission control** at 16 turns per GPU | full replies 71% → 90–92% under 64-learner load | `deploy/modal_vllm.py` |
+| **Cold start**: torch.compile output kept on a Volume, FlashInfer sampler off | 280.7 s → 121.1 s | [RESULTS.md](docs/RESULTS.md) "Cold start" |
+| **Speech recognition on vLLM** (Whisper large-v3-turbo), sharing the chat GPU | 118–123 ms per line, no second GPU to wake | [RESULTS.md](docs/RESULTS.md) "Speaking" |
+| **Voice v2**: Kokoro (English), Qwen3-TTS with CUDA graphs (Mandarin) | first sound: v1 ≈ 2.2 s measured in the page → v2 0.30 s p50 measured at the voice server (English) | commit 86615ce |
+| **Kokoro kept its text pipeline** instead of rebuilding it after each pause | first byte after a 12 s pause 1.2–1.5 s → 0.31 s | PR #8 |
+| **Mandarin voice starts on small chunks** (vLLM-Omni `codec_chunk_ramp`) | first audio 53–78 ms in the voice server | PR #8 |
+| **One request per spoken turn**: hear → reply → voice in one stream, GPU-to-GPU | stop tap → first sound 2,137 → 926 ms (English, test apps + local website) | PR #8 |
+| **Scale to zero** + the daily pool | $0 while nobody practises | `web/limits.py` |
+
+## Limits today
+
+Honest list, measured unless marked.
+
+- **Voice speed on the live site is not yet under 1 s.** An independent check measured stop tap → first sound at
+  **1.28 s (English) and 2.17 s (Mandarin)** p50 on the live site (3 turns each); 1.15 s / 1.03 s through a local
+  website with the same GPUs. The live website ran in Europe while the GPUs run in the US, and its stream arrives
+  in one lump. A fix is in progress.
+- **Cold starts.** After about 2 minutes without anyone practising, the GPUs sleep. The next learner waits about
+  **1.5–2.5 min** for the chat GPU (speech recognition can take longer), and about **6.5 min** for the voice GPU;
+  the browser's own voice reads her lines until then.
+- **One voice GPU.** Voice under many learners at once has not been load-tested.
+- **Speech recognition shares the chat GPU.** At normal pace this costs nothing measurable; in a flood of 32
+  learners speaking with no pause, full replies fell from 92% to 54%.
+- **Recognition mistakes.** English: 24 of 24 test clips exact. Mandarin: 20 of 24 exact (character error rate
+  4.7%), mostly sound-alikes (茶 → 啥, 坐 → 做).
+- **Staying in scope has a price.** With very few known words, Mia sometimes repeats the learner's line or falls
+  back to a safe line ("Sorry, I don't know.").
+- **Meanings come from open dictionaries** (CC-CEDICT, ECDICT): short and sometimes odd (napkin → 餐巾; 餐巾纸; 尿布).
+- **Browsers.** Tested in Chrome on a computer, and Safari's engine (WebKit) in a lab test. Real Safari, iPhone and
+  Android are not tested yet.
+- **Sign-in is not switched on yet** (Google and GitHub apps not configured), so everyone is a guest. Guests are
+  counted by internet address, so people on one Wi-Fi share 30 lines a day.
+- **One scene** (the coffee shop) and two language pairs (Chinese → English, English → Chinese).
 
 ## How a turn works
 
