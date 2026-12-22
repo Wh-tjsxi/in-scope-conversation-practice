@@ -116,6 +116,8 @@ image = (
                   f"snapshot_download('{ASR_MODEL}', revision='{ASR_REVISION}', local_dir='{ASR_DIR}')\"")
     .add_local_python_source("scene_practice")
     .add_local_dir(ROOT / "scenes", "/app/scenes")
+    # The meaning tables for new words (scene_practice/meanings.py; 3 MB, built by data/meanings/build.py)
+    .add_local_dir(ROOT / "data" / "meanings", "/app/meanings", ignore=["*.py", "**/__pycache__"])
     .add_local_file(ROOT / "deploy" / "load_sampler.py", "/app/load_sampler.py")
 )
 app = modal.App(APP_NAME)
@@ -186,7 +188,7 @@ def start_everything() -> None:
         threading.Thread(target=_report_ready, args=(f"http://127.0.0.1:{ASR_PORT}/health", started), daemon=True).start()
 
     api_env = dict(os.environ, SCENE_MODEL_URL=f"http://127.0.0.1:{MODEL_PORT}", SCENE_API_TOKEN=token,
-                   SCENE_SCENES_DIR="/app/scenes")   # SCENE_DICTIONARY comes from SECRETS
+                   SCENE_SCENES_DIR="/app/scenes", SCENE_MEANINGS_DIR="/app/meanings")   # SCENE_DICTIONARY: SECRETS
     if asr:
         api_env["SCENE_ASR_URL"] = f"http://127.0.0.1:{ASR_PORT}"
     subprocess.Popen(["uvicorn", "scene_practice.app:app_from_env", "--factory", "--host", "0.0.0.0",

@@ -16,6 +16,18 @@ On the server (scene_practice/material.py: which words in a learner's study mate
 
   jieba 0.42.1 (already used to split Chinese) - MIT License.
 
+On the server (scene_practice/meanings.py: the meaning shown under each new word; tables in data/meanings/, made by
+data/meanings/build.py, which keeps the first senses of single words only)
+
+  CC-CEDICT (release 2026-12-21) - https://www.mdbg.net/chinese/dictionary?page=cc-cedict - https://cc-cedict.org/wiki/
+    Creative Commons Attribution-ShareAlike 4.0 International (https://creativecommons.org/licenses/by-sa/4.0/).
+    Published by MDBG; based on CEDICT, Copyright (C) 1997, 1998 Paul Andrew Denisowski.
+    data/meanings/zh-en.tsv.gz is adapted from it (entries shortened, readings chosen, pinyin given tone marks) and is
+    shared under the same license, CC BY-SA 4.0.
+  ECDICT (commit 39cfb9672c0906b63569e0453c2e6abfb9ab182a) - https://github.com/skywind3000/ECDICT
+    MIT License, Copyright (c) 2025 Linwei (full text: data/meanings/ECDICT-LICENSE.txt).
+    data/meanings/en-zh.tsv.gz is derived from its ecdict.csv.
+
 In the learner's browser (web/static/index.html, Plan step; downloaded from cdn.jsdelivr.net only when a learner
 picks a PDF or a photo; the file never leaves the device, only its text is sent)
 

@@ -28,6 +28,15 @@ Scenarios (all by default, in this order):
 | `P-pdf-en/zh`, `P-photo-en/zh` | local | a PDF / photo of a lesson (made by Chrome at run time) is read in the browser; only text is sent; plan equals the one from the exact text; read time and recall logged | 0 |
 | `spoken-conversation-en`, `-zh` | local | a whole conversation SPOKEN: 12 learner clips (`E2E_CLIPS`, made by `bench/speak_clips.py`) said into a fake mic, heard on the server (`/hear`), shown and sent, answered aloud; per turn "stops speaking -> partner's first sound" and its parts; `<name>-with-audio.mp4` has the learner's AND the partner's voice | 13 + voice + speech recognition |
 | `D-signup` | local | canned `/talk`: prompt after the first conversation ends, real allowance text, button opens sign-in, never again (also after reload) | 0 |
+| `W-labels-canned` | local | canned `/talk`: each new word shows its meaning under it, a lesson word also "★ goal", "＋" buttons show it; a tap opens the whole meaning | 0 |
+| `W-words-en`, `W-words-zh` | local | a learner who knows only greetings, with a lesson: every line's scope and labels (meaning per new word) checked; the partner's voice laid onto the video, checked with ffprobe + volumedetect | 6 each + voice |
+
+`E2E_REPLAY=<file>` with `W-words-<lang>`: gives back an earlier real run's `/talk` answers (a JSON list, in order)
+instead of asking the scene GPU, so the page, its labels and its voice can be recorded again (`W-words-<lang>-replay`).
+
+`meanings_check.py` (no browser): learners who know only greetings (half with a lesson) talk through the local site,
+28 partner lines per language by default; it counts the lines with labelled words, the labels with a meaning, and the
+lines within the allowance (`scope_check.py`). `.venv/bin/python e2e/meanings_check.py --site http://127.0.0.1:8080`
 
 Nothing plays sound: every scenario stubs `speechSynthesis` and routes Web Audio through a gain of 0 (SILENCE in run.js).
 The fake microphone is fed in the page (FAKE_MIC in run.js): Chrome's `--use-file-for-fake-audio-capture` restarts its

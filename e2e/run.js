@@ -4,7 +4,7 @@
 // Run and settings: see e2e/README.md.
 const fs = require("fs");
 const path = require("path");
-const { execFileSync } = require("child_process");
+const { execFileSync, spawnSync } = require("child_process");
 const { chromium } = require(process.env.PW_CORE || "playwright-core");
 
 const ROOT = path.resolve(__dirname, "..");
@@ -468,6 +468,12 @@ async function voice(browser, cfg) {
   // The exact audio the page scheduled, placed on the video's clock.
   const played = await sc.page.evaluate(() => window.__played);
   await finish(sc);
+  saveAudio(sc, played);
+}
+
+// The audio a scenario's page scheduled (AUDIO_TAP), placed on the video's clock: <name>-played.wav, and that WAV laid
+// onto the video as <name>-with-audio.mp4. Call after finish(sc).
+function saveAudio(sc, played) {
   if (played.length) {
     const rate = played[0].rate, at = (p) => p.wall + (p.when - p.now) * 1000 - sc.t0;
     const length = Math.ceil(Math.max(...played.map((p) => at(p) / 1000 + p.duration)) * rate) + rate;
@@ -1078,6 +1084,144 @@ async function spoken(browser, cfg) {
   log(`video with both voices: ${out}`);
 }
 
+// ---------- word labels: each new word in the partner's line shows its meaning (web/static/words/meanings.js) ----------
+// What the page shows for the new words of the last partner line, in the log and in the speech bubble.
+async function shownLabels(page) {
+  return page.evaluate(() => {
+    const read = (root) => [...(root ? root.querySelectorAll("mark.new") : [])].map((m) => ({
+      word: m.textContent, goal: m.classList.contains("target"), meaning: m.dataset.meaning || null,
+      under: getComputedStyle(m, "::after").content, above: getComputedStyle(m, "::before").content,
+      height: Math.round(m.getBoundingClientRect().height), font: parseFloat(getComputedStyle(m).fontSize) }));
+    const items = document.querySelectorAll("#log .said.partner");
+    const last = items[items.length - 1];
+    return { log: read(last), bubble: read(document.getElementById("bubble")),
+             buttons: [...(last ? last.querySelectorAll(".adds button") : [])].map((b) => ({
+               text: b.textContent, meaning: b.dataset.meaning || null, shown: getComputedStyle(b, "::after").content })) };
+  });
+}
+
+// Every new word (lesson words included) is marked with the meaning /talk sent, drawn under the word (the mark is
+// taller than one line), a lesson word also carries the goal mark above it, and its "＋" button shows the meaning.
+async function checkLabels(sc, data, label) {
+  const shown = await shownLabels(sc.page);
+  const norm = (w) => w.toLowerCase().replace(/\u2019/g, "'").replace(/\s+/g, "");
+  const meanings = data.meanings || {}, goals = new Set((data.target_words || []).map(norm));
+  const words = [...new Set([...data.new_words, ...(data.target_words || [])])];
+  const problems = [];
+  for (const w of words) {
+    if (!meanings[w]) { problems.push(`${w}: no meaning from /talk`); continue; }
+    for (const where of ["log", "bubble"]) {
+      const m = shown[where].find((x) => norm(x.word) === norm(w));
+      if (!m) { problems.push(`${w}: not marked in the ${where}`); continue; }
+      if (m.meaning !== meanings[w]) problems.push(`${w}: ${where} meaning ${m.meaning} != ${meanings[w]}`);
+      if (!m.under.includes(meanings[w]) && m.under !== "attr(data-meaning)") problems.push(`${w}: ${where} draws ${m.under}`);
+      if (m.height < m.font * 1.8) problems.push(`${w}: ${where} mark ${m.height}px high, no room for the meaning under it`);
+      if (goals.has(norm(w)) !== /goal|目标/.test(m.above)) problems.push(`${w}: ${where} goal mark ${m.above}`);
+    }
+    const b = shown.buttons.find((x) => x.text === "＋ " + w);
+    if (!b || b.meaning !== meanings[w]) problems.push(`${w}: "＋" button shows ${b && b.meaning}`);
+  }
+  measurements.labels = measurements.labels || [];
+  measurements.labels.push({ scenario: sc.name, line: data.line, new_words: data.new_words, target_words: data.target_words,
+                             meanings, problems });
+  await check(sc, `${label}: ${words.length ? `labelled with meanings: ${words.map((w) => `${w} = ${meanings[w]}`).join(", ")}`
+                                            : "no new word, nothing to label"}`,
+              problems.length === 0, { words, meanings, problems, shown_in_log: shown.log });
+  return words.length;
+}
+
+// Page only (canned /talk): an English line with a lesson word and a new word, labelled; a tap opens the whole meaning.
+async function labelsCanned(browser) {
+  const sc = await scenario(browser, "W-labels-canned", "Word labels: meanings under new words, goal mark on a lesson word (canned answer, page only)");
+  const data = { line: "Here is your napkin and a croissant.", source: "race", new_words: ["napkin", "croissant"],
+                 target_words: ["napkin"], meanings: { napkin: "餐巾; 餐巾纸; 尿布", croissant: "羊角面包; 新月形面包" },
+                 learned: [], ended: false, turn_ms: 0, attempts: [] };
+  await sc.page.route("**/api/talk", (route) => route.fulfill({ status: 200, contentType: "application/json",
+                                                                 body: JSON.stringify(data) }));
+  await quickStart(sc, LOCAL, `e2e-${STAMP}-labels`);
+  await caption(sc.page, `Start: the (canned) line "${data.line}": napkin a lesson word, croissant another new word`);
+  await sc.page.click("#start");
+  await sc.page.waitForSelector("#log .said.partner");
+  await sleep(1500);
+  await checkLabels(sc, data, "canned line");
+  await caption(sc.page, "Tap the word: its whole meaning opens (mobile friendly)");
+  const mark = sc.page.locator("#log .said.partner mark.new").first();
+  await mark.click();
+  await sleep(800);
+  const opened = await mark.evaluate((m) => ({ open: m.classList.contains("open"), expanded: m.getAttribute("aria-expanded") }));
+  await mark.click();
+  const closed = await mark.evaluate((m) => m.classList.contains("open"));
+  await check(sc, "a tap opens and closes the meaning", opened.open && opened.expanded === "true" && !closed, { opened, closed });
+  await finish(sc);
+}
+
+// Real GPU + real voice: a learner who knows only greetings (and has a lesson) talks; every line is checked for scope
+// and labels, and the partner's voice the page played is laid onto the video (<name>-with-audio.mp4).
+// E2E_REPLAY=<file>: a JSON list of an earlier real run's /talk answers, given back in order (no scene GPU), so the
+// page, its labels and its voice path can be recorded again; such a run is named W-words-<lang>-replay.
+async function wordsTalk(browser, lang) {
+  const replay = process.env.E2E_REPLAY ? JSON.parse(fs.readFileSync(process.env.E2E_REPLAY, "utf8")) : null;
+  const sc = await scenario(browser, `W-words-${lang}${replay ? "-replay" : ""}`, `Word labels with meanings, ${replay
+    ? "the lines of a real GPU run replayed" : "real GPU"}, ${lang === "en"
+    ? "a Chinese speaker learning English" : "an English speaker learning Chinese"} who knows only greetings + a lesson`,
+    AUDIO_TAP);
+  if (replay) await sc.page.route("**/api/talk", (route) => route.fulfill({ status: 200, contentType: "application/json",
+                                                                          body: JSON.stringify(replay.shift() || {}) }));
+  sc.learner = `e2e-${STAMP}-words${lang}`;
+  const greetings = lang === "en" ? "hi\nhello\nbye" : "你好\n再见";
+  await sc.page.goto(LOCAL);
+  await caption(sc.page, sc.title);
+  await sleep(1200);
+  await pickPair(sc, LESSONS[lang].option);
+  await signIn(sc, sc.learner);
+  await addWords(sc, greetings);
+  await caption(sc.page, "Step 3: the Plan step: paste a lesson");
+  await sc.page.click("#toPlan");
+  await sc.page.waitForSelector("#plan:not([hidden])");
+  await sc.page.waitForFunction(() => document.getElementById("goal").options.length > 0, null, { timeout: TURN_TIMEOUT });
+  await sc.page.fill("#lesson", lessonText(lang));
+  await sc.page.click("#scan");
+  await sc.page.waitForFunction(() => Number(document.getElementById("targetCount").textContent) > 0, null, { timeout: TURN_TIMEOUT });
+  await sleep(1000);
+  await sc.page.click("#toPractice");
+  await sc.page.waitForSelector("#practice:not([hidden])");
+  await sleep(800);
+  const lines = lang === "en" ? ["Hi!", "I want a coffee, please.", "Some milk, please.", "Thank you!", "Bye!"]
+                              : ["你好！", "我要一杯咖啡。", "一点牛奶。", "谢谢！", "再见！"];
+  const acts = [["opening line", () => sc.page.click("#start")], ...lines.map((s) => [`after "${s}"`, () => say(sc, s)])];
+  let labelled = 0;
+  for (const [i, [label, act]] of acts.entries()) {
+    const before = await sc.page.evaluate(() => window.__played.length);
+    await caption(sc.page, `Partner line ${i + 1} (${label}): real GPU, read aloud`);
+    const data = await checkLine(sc, await partnerLine(sc, act), `line ${i + 1}`);
+    if (await checkLabels(sc, data, `line ${i + 1}`)) labelled++;
+    // let the line's audio play to its end, on the video too (no sound on this machine: SILENCE)
+    await sc.page.waitForFunction((n) => window.__played.length > n, before, { timeout: 15_000 }).catch(() => {});
+    const played = await sc.page.evaluate((n) => window.__played.slice(n).map((p) => ({ ...p, pcm: undefined })), before);
+    const lastEnd = played.length ? Math.max(...played.map((p) => p.wall + (p.when - p.now + p.duration) * 1000)) : 0;
+    await sleep(Math.max(0, lastEnd - Date.now()) + 800);
+  }
+  await check(sc, "at least one line had labelled new words", labelled > 0 ? true : "NOT EXERCISED", { lines_labelled: labelled });
+  const played = await sc.page.evaluate(() => window.__played);
+  await finish(sc);
+  saveAudio(sc, played);
+  const video = path.join(OUT, `${sc.name}-with-audio.mp4`);
+  let audio = { muxed: fs.existsSync(video), chunks: played.length };
+  if (audio.muxed) {
+    const probe = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_type,codec_name,duration",
+                                                      "-of", "json", video]).toString());
+    // volumedetect prints to stderr; "not silent" = the loudest sample above -50 dB (silence is -91 dB)
+    const detect = spawnSync("ffmpeg", ["-hide_banner", "-i", video, "-map", "0:a", "-af", "volumedetect", "-f", "null", "-"],
+                             { encoding: "utf8" }).stderr || "";
+    const dB = (name) => Number((detect.match(new RegExp(`${name}: (-?[0-9.]+) dB`)) || [])[1]);
+    audio = { ...audio, streams: probe.streams, mean_volume_db: dB("mean_volume"), max_volume_db: dB("max_volume") };
+  }
+  const voiced = audio.muxed && audio.streams.some((x) => x.codec_type === "audio") && audio.max_volume_db > -50;
+  results.push({ scenario: sc.name, check: "the video carries the partner's voice (ffprobe: audio stream; volumedetect: not silent)",
+                 result: voiced ? "PASS" : "FAIL", evidence: audio });
+  log(`${voiced ? "PASS" : "FAIL"} [${sc.name}] video carries the partner's voice -- ${JSON.stringify(audio)}`);
+}
+
 const measurements = { lines: [], reads: [] };
 
 const SCENARIOS = {
@@ -1118,6 +1262,7 @@ const SCENARIOS = {
   "spoken-conversation-zh": (b) => spoken(b, { name: "spoken-conversation-zh", suffix: "szh", language: "zh",
     title: "Speaking: a whole conversation in Chinese, every learner line spoken (speech recognition on our GPU)",
     option: "English → 中文 (learning Chinese)", words: "你好\n谢谢\n我要一杯拿铁\n多少钱\n再见\n咖啡\n茶\n好的" }),
+  "W-labels-canned": labelsCanned, "W-words-en": (b) => wordsTalk(b, "en"), "W-words-zh": (b) => wordsTalk(b, "zh"),
 };
 
 (async () => {

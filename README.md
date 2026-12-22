@@ -92,6 +92,8 @@ curl -X POST $URL/talk -H "Authorization: Bearer $TOKEN" -H "Content-Type: appli
 | `scene_practice/model.py` | streaming client for vLLM's OpenAI-compatible API |
 | `scene_practice/material.py` | a learner's lesson text -> the words to learn (single real words only; the text never reaches the model) |
 | `scene_practice/wordlist.py` | how common a word is (wordfreq behind one function, replaceable) |
+| `scene_practice/meanings.py`, `data/meanings/` | a short meaning for each new word in the learner's language (CC-CEDICT, ECDICT; a look-up, no model); `/talk` sends them as `meanings` |
+| `web/static/words/` | labels each new word in the partner's line with its meaning under it; lesson words get a ★ goal mark; tap to see it whole |
 | `web/static/lesson/` | reads a lesson file IN the browser: text, PDF (pdf.js), photo (Tesseract.js), one module each |
 | `web/static/signup/` | asks a guest to sign up once, after their first conversation ends |
 | `scene_practice/hearing.py` | speaking: the learner's spoken line (16 kHz WAV, ≤ 15 s) -> text, behind one `Hearing` interface; today Whisper large-v3-turbo on vLLM, on the chat GPU |
