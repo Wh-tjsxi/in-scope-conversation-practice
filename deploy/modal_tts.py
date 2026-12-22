@@ -37,6 +37,11 @@ TTS_PORT = 8091                                     # inside the container only
 KOKORO_PORT = 8092                                  # inside the container only
 KOKORO_PY = "/opt/kokoro/bin/python"
 VOICES = {"en": os.environ.get("SCENE_VOICE_EN", "kokoro:af_heart"), "zh": os.environ.get("SCENE_VOICE_ZH", "vivian")}
+# Qwen's audio chunk sizes, in 80 ms codec frames. The stock config sends 1 frame, then 25 (2 s): the page's player
+# needs 0.25 s buffered, so sound waited for the 2nd chunk (~350 ms, Mandarin sound start 514 ms vs first byte 167 ms,
+# proofs/voice/production-v2.json). vLLM-Omni's opt-in ramp (its qwen3_tts.yaml: "eliminate the IC->steady cliff
+# (1->25)"; example [4, 4, 8, 16, 25]) makes the first chunk 0.32 s, enough to start at once. "" = the stock config.
+QWEN_RAMP = os.environ.get("SCENE_QWEN_RAMP", "4,4,8,16,25")
 WARM_LINES = {"en": "Hello! What would you like to drink today? It's a lovely morning.", "zh": "你好！今天想喝点什么？"}
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -59,7 +64,18 @@ image = (
 )
 app = modal.App(APP_NAME)
 SECRETS = [modal.Secret.from_name("scene-model-token"),
-           modal.Secret.from_dict({"SCENE_VOICE_EN": VOICES["en"], "SCENE_VOICE_ZH": VOICES["zh"]})]
+           modal.Secret.from_dict({"SCENE_VOICE_EN": VOICES["en"], "SCENE_VOICE_ZH": VOICES["zh"],
+                                   "SCENE_QWEN_RAMP": QWEN_RAMP})]
+
+
+def qwen_config(stock: str, ramp: str) -> str:
+    """The stock vLLM-Omni deploy config (YAML text) with codec_chunk_ramp set from "4,4,8,16,25"; "" = unchanged."""
+    import yaml
+    if not ramp.strip():
+        return stock
+    config = yaml.safe_load(stock)
+    config["connectors"]["connector_of_shared_memory"]["extra"]["codec_chunk_ramp"] = [int(x) for x in ramp.split(",")]
+    return yaml.safe_dump(config, sort_keys=False)
 
 
 def _wait_healthy(name: str, process: subprocess.Popen, url: str, t0: float, limit_s: float) -> None:
@@ -94,6 +110,11 @@ class Voice:
         if uses_qwen(voices):
             # The deploy config ships inside the installed package; found through the package, never by searching.
             config = Path(importlib.util.find_spec("vllm_omni").origin).parent / "deploy" / "qwen3_tts.yaml"
+            if os.environ.get("SCENE_QWEN_RAMP", "").strip():
+                tuned = Path("/tmp/qwen3_tts.yaml")
+                tuned.write_text(qwen_config(config.read_text(), os.environ["SCENE_QWEN_RAMP"]))
+                print(f"voice: qwen chunk ramp {os.environ['SCENE_QWEN_RAMP']}", flush=True)
+                config = tuned
             qwen = subprocess.Popen(["vllm", "serve", MODEL, "--omni", "--host", "127.0.0.1", "--port", str(TTS_PORT),
                                      "--trust-remote-code", "--deploy-config", str(config)])   # CUDA graphs on
             self.processes.append(qwen)

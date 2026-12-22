@@ -105,7 +105,8 @@ const AUDIO_TAP = `(() => {
 // (__micLog) to lay the learner's voice onto the video. Taps on the speak button are logged (__talkClicks) to time
 // "learner stops speaking". Must come BEFORE AUDIO_TAP: the mic clip is not audio the page plays.
 const FAKE_MIC = `(() => {
-  window.__micLog = []; window.__talkClicks = [];
+  window.__micLog = []; window.__talkClicks = []; window.__turns = [];
+  addEventListener("speak:turn", (e) => window.__turns.push(e.detail));      // one-request turns: the page's own times
   const start = AudioBufferSourceNode.prototype.start;
   const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
   navigator.mediaDevices.getUserMedia = async (constraints) => {
@@ -140,7 +141,7 @@ async function scenario(browser, name, title, extraInit) {
   const page = await context.newPage();
   const sc = { name, title, context, page, t0: Date.now(), talks: [], entries: [] };
   page.on("response", async (r) => {
-    if (r.url().endsWith("/api/talk") && r.request().method() === "POST") {
+    if ((r.url().endsWith("/api/talk") || /\/api\/learners\/[^/]+\/turn$/.test(r.url())) && r.request().method() === "POST") {
       sc.talks.push({ status: r.status(), at: Date.now() });
       if (r.status() === 200) gpuTurns++;
     }
@@ -924,9 +925,10 @@ async function networkClock(page) {          // requestId -> {url, sent, firstDa
   const cdp = await page.context().newCDPSession(page), seen = new Map(), offset = new Map();
   await cdp.send("Network.enable");
   cdp.on("Network.requestWillBeSent", (e) => {
-    if (!/\/api\/(talk|speak|learners\/[^/]+\/hear)/.test(e.request.url) || e.request.method !== "POST") return;
+    if (!/\/api\/(talk|speak|learners\/[^/]+\/(hear|turn))/.test(e.request.url) || e.request.method !== "POST") return;
     offset.set(e.requestId, e.wallTime * 1000 - e.timestamp * 1000);
-    seen.set(e.requestId, { kind: e.request.url.includes("/hear") ? "hear" : e.request.url.endsWith("/talk") ? "talk" : "speak",
+    seen.set(e.requestId, { kind: e.request.url.includes("/hear") ? "hear" : e.request.url.endsWith("/turn") ? "turn" :
+                                  e.request.url.endsWith("/talk") ? "talk" : "speak",
                             sent: e.wallTime * 1000 });
   });
   const at = (e) => offset.get(e.requestId) + e.timestamp * 1000;
@@ -936,6 +938,17 @@ async function networkClock(page) {          // requestId -> {url, sent, firstDa
   return seen;
 }
 
+// The sign-up prompt opens (once) when a guest's scene ends; it is modal, so it would swallow the next tap on "speak".
+async function dismissSignup(page) {
+  if (await page.evaluate(() => !!document.getElementById("signup")?.open)) {
+    await page.click("#signupLater", { timeout: 3000 })
+      .catch(() => page.evaluate(() => document.getElementById("signup").close()));
+    await page.waitForFunction(() => !document.getElementById("signup").open, null, { timeout: 3000 }).catch(() => {});
+  }
+}
+
+const quantile = (xs, q) => { const s = xs.filter((x) => x != null).sort((a, b) => a - b);
+                              return s.length ? s[Math.min(s.length - 1, Math.ceil(q * s.length) - 1)] : null; };
 const median = (xs) => { const s = xs.filter((x) => x != null).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 
 // E2E_REPLAY=<file> (no GPU): every /api call is answered from the file (recorded transcripts, partner lines and their
@@ -957,6 +970,15 @@ async function installReplay(page, replay, words) {
   for (const text of [replay.opening, ...replay.turns.map((t) => t.line)]) pcmFor(text);
   await page.route("**/api/**", async (route) => {
     const url = route.request().url(), method = route.request().method();
+    if (url.endsWith("/turn")) {                        // one request: heard, line, then the voice (its recorded delays)
+      const turn = replay.turns[hears++];
+      await wait(turn.hear_ms + turn.talk_ms);
+      const line = (o) => Buffer.from(JSON.stringify(o) + "\n");
+      return route.fulfill({ status: 200, headers: { "content-type": "application/x-scene-turn" }, body: Buffer.concat([
+        line({ heard: turn.heard, seconds: null, asr_ms: null, api_ms: null }),
+        line({ turn: { line: turn.line, new_words: [], target_words: [], learned: [], source: "race", turn_ms: null, api_ms: null } }),
+        line({ audio: { rate: 24000, first_ms: null, api_ms: null } }), pcmFor(turn.line)]) });
+    }
     if (url.includes("/hear")) {
       const turn = replay.turns[hears++];
       await wait(turn.hear_ms);
@@ -1016,8 +1038,10 @@ async function spoken(browser, cfg) {
   await waitForVoice(0);
   const turns = [];
   for (const [i, clip] of clips.entries()) {
+    await dismissSignup(page);
     const before = { played: await page.evaluate(() => window.__played.length), clicks: await page.evaluate(() => window.__talkClicks.length),
-                     hear: bodies.hear.length, talk: bodies.talk.length, partner: await page.locator("#log .said.partner").count() };
+                     hear: bodies.hear.length, talk: bodies.talk.length, partner: await page.locator("#log .said.partner").count(),
+                     turns: await page.evaluate(() => window.__turns.length) };
     const b64 = fs.readFileSync(path.join(CLIPS, clip.file)).toString("base64");
     await page.evaluate((c) => { window.__nextClip = c; }, { name: clip.file, b64 });
     await caption(page, `Turn ${i + 1}: the learner taps "speak" and says: "${clip.text}"`);
@@ -1035,27 +1059,45 @@ async function spoken(browser, cfg) {
     const sound = played.length ? Math.min(...played.map((p) => p.wall + (p.when - p.now) * 1000)) : null;
     const shown = await page.evaluate(() => { const l = [...document.querySelectorAll("#log .said.learner")].pop();
                                               return l ? l.firstChild.textContent : null; });
+    const r = (a, b) => (a != null && b != null ? Math.round(b - a) : null);
+    const one = after("turn", stop) && await page.evaluate((n) => window.__turns[n] || null, before.turns);
+    if (one) {                 // ONE request per spoken turn (/api/learners/{id}/turn): heard, line and voice together
+      const tm = one.times, voice = one.voice || {};
+      await check(sc, `turn ${i + 1}: heard on the server and shown as the learner's line (one request)`,
+                  !!one.heard && shown === one.heard, { said: clip.text, heard: one.heard, shown, asr_ms: one.hearing?.asr_ms });
+      await check(sc, `turn ${i + 1}: the partner answers aloud in the open-model voice, from the same request`,
+                  !!one.line && played.length > 0 && !!one.voice, { line: one.line, chunks: played.length, why: one.why });
+      turns.push({ language: cfg.language, path: "turn", said: clip.text, heard: one.heard, line: one.line,
+        total_ms: r(stop, sound), prepare_ms: r(stop, tm.sent),
+        heard_ms: r(tm.sent, tm.heard), asr_ms: one.hearing?.asr_ms ?? null, heard_server_ms: one.hearing?.api_ms ?? null,
+        line_ms: r(tm.heard, tm.turn), race_ms: one.turn_ms ?? null,
+        voice_ms: r(tm.turn, tm.audio), voice_first_ms: voice.first_ms ?? null, server_ms: voice.api_ms ?? null,
+        playback_start_ms: r(tm.audio, sound),
+        network_ms: voice.api_ms != null && sound != null ? r(tm.sent, sound) - voice.api_ms - r(tm.audio, sound) : null });
+      log(`timing ${JSON.stringify(turns[turns.length - 1])}`);
+      continue;
+    }
     const sentLine = (talk.sent.conversation || []).slice(-1)[0] || {};
     await check(sc, `turn ${i + 1}: heard on the server, shown as the learner's line and sent as said`,
                 !!heard.text && shown === heard.text && sentLine.who === "learner" && sentLine.text === heard.text,
                 { said: clip.text, heard: heard.text, shown, sent: sentLine.text, asr_ms: heard.asr_ms });
     await check(sc, `turn ${i + 1}: the partner answers aloud in the open-model voice`, !!talk.data.line && played.length > 0,
                 { line: talk.data.line, chunks: played.length });
-    const r = (a, b) => (a != null && b != null ? Math.round(b - a) : null);
-    turns.push({ language: cfg.language, said: clip.text, heard: heard.text, line: talk.data.line,
+    turns.push({ language: cfg.language, path: "hear+talk+speak", said: clip.text, heard: heard.text, line: talk.data.line,
       total_ms: r(stop, sound), prepare_ms: r(stop, hear?.sent), hear_ms: r(hear?.sent, hear?.done), asr_ms: heard.asr_ms,
       page_ms: r(hear?.done, talkNet?.sent), talk_ms: r(talkNet?.sent, talkNet?.done), talk_server_ms: talk.data.api_ms,
       to_speak_ms: r(talkNet?.done, speakNet?.sent), tts_first_byte_ms: r(speakNet?.sent, speakNet?.firstData),
       playback_start_ms: r(speakNet?.firstData, sound) });
     log(`timing ${JSON.stringify(turns[turns.length - 1])}`);
   }
-  const keys = ["total_ms", "prepare_ms", "hear_ms", "asr_ms", "page_ms", "talk_ms", "talk_server_ms", "to_speak_ms",
-                "tts_first_byte_ms", "playback_start_ms"];
+  const keys = [...new Set(turns.flatMap((t) => Object.keys(t).filter((k) => k.endsWith("_ms"))))];
   const p50 = Object.fromEntries(keys.map((k) => [k, median(turns.map((t) => t[k]))]));
+  const p90 = Object.fromEntries(keys.map((k) => [k, quantile(turns.map((t) => t[k]), 0.9)]));
+  const voiced = turns.filter((t) => t.total_ms != null).length;
   const key = replay ? "speak_replay" : "speak";          // a replay's timings are the delays it was given: not measurements
-  measurements[key] = { ...(measurements[key] || {}), [cfg.language]: { turns: turns.length, p50, rows: turns } };
+  measurements[key] = { ...(measurements[key] || {}), [cfg.language]: { turns: turns.length, voiced, p50, p90, rows: turns } };
   log(`${replay ? "REPLAY (injected delays, not a measurement) " : ""}learner stops speaking -> partner's first sound, ` +
-      `p50 over ${turns.length} turns (${cfg.language}): ${JSON.stringify(p50)}`);
+      `over ${turns.length} turns (${voiced} with the GPU voice) (${cfg.language}): p50 ${JSON.stringify(p50)} p90 ${JSON.stringify(p90)}`);
   // Both voices onto the video: the learner's clips where the fake mic started them, the partner's audio where the
   // page scheduled it.
   const played = await page.evaluate(() => window.__played);

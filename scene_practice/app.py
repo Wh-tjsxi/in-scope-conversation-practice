@@ -16,6 +16,12 @@ app.py - the web API.
     POST /learners/{id}/hear?language=en|zh   body: the learner's spoken line, a 16 kHz mono 16-bit WAV (at most 15 s)
                                        -> {"text", "seconds", "asr_ms"}. Speech recognition on our GPU (hearing.py);
                                        the audio is used for this request only: never stored, never logged.
+    POST /learners/{id}/turn           a whole SPOKEN turn in one request (hear + talk + the partner's voice), body
+                                       (application/x-scene-turn): one JSON line {"scene_id", "conversation"} (so far),
+                                       "\\n", then the WAV. Answers a stream: JSON lines {"heard"}, {"turn"} (as /talk)
+                                       or {"error"}, {"audio": {"rate"} | null, "why"}, then the voice as raw PCM.
+                                       The voice is asked server to server (voicing.py); the line spoken is exactly the
+                                       one /talk would return, after all its checks.
     GET  /model-metrics                                                       vLLM's counters (Prometheus text)
     GET  /health                                                              the only route without the token
 
@@ -24,17 +30,18 @@ Run:  SCENE_MODEL_URL=… SCENE_MODEL_TOKEN=… SCENE_API_TOKEN=… uvicorn scen
 """
 
 import asyncio
+import json
 import os
 import secrets
 import time
 from dataclasses import asdict, replace
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, AsyncIterator, Literal
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException, Path as PathParam, Query, Request
-from fastapi.responses import PlainTextResponse
-from pydantic import BaseModel, Field
+from fastapi.responses import PlainTextResponse, StreamingResponse
+from pydantic import BaseModel, Field, ValidationError
 
 from scene_practice.hearing import (AUDIO_TYPES, MAX_BYTES, BadAudio, Hearing, HearingUnavailable, VllmHearing,
                                     check_wav)
@@ -45,10 +52,14 @@ from scene_practice.model import Model, VllmModel
 from scene_practice.race import RaceSettings, Turn, prompt_for, race
 from scene_practice.rules import stage_of
 from scene_practice.scene import load_scene
+from scene_practice.voicing import Unvoiced, Voicing
 from scene_practice.words import make_scope, plain_words
 
 MAX_TURNS = 40
 MAX_LINE_CHARACTERS = 300
+TURN_TYPE = "application/x-scene-turn"
+# The JSON line of a spoken turn: 39 lines of at most 300 characters, at most 6 bytes each in JSON ("\uXXXX"), plus keys.
+MAX_TURN_JSON = 80_000
 # Where this server runs, from whatever region/cloud variables the platform sets (Modal does not document the name in
 # its library, so every MODAL_* name mentioning REGION or CLOUD is reported). Empty when run elsewhere.
 SERVER_WHERE = {k: v for k, v in os.environ.items() if k.startswith("MODAL_") and ("REGION" in k or "CLOUD" in k)}
@@ -80,6 +91,12 @@ class TalkRequest(BaseModel):
     learner_id: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")
     scene_id: str = Field(pattern=r"^[a-z0-9_]{1,40}$")
     conversation: list[Said] = Field(default_factory=list, max_length=MAX_TURNS)
+
+
+class SpokenTurn(BaseModel):
+    """The JSON line of POST /learners/{id}/turn: the conversation before the spoken line (which is added here)."""
+    scene_id: str = Field(pattern=r"^[a-z0-9_]{1,40}$")
+    conversation: list[Said] = Field(default_factory=list, max_length=MAX_TURNS - 1)
 
 
 class Busy:
@@ -121,10 +138,12 @@ def running_requests(metrics: str) -> int:
 
 def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: str,
                settings: RaceSettings = RaceSettings(), metrics_url: str | None = None,
-               busy: Busy | None = None, max_turns: int = 0, hearing: Hearing | None = None) -> FastAPI:
+               busy: Busy | None = None, max_turns: int = 0, hearing: Hearing | None = None,
+               voicing: Voicing | None = None) -> FastAPI:
     """max_turns: admission control. With that many turns in progress, a new turn is answered 429 at once (Retry-After
     1 s) instead of joining work the GPU cannot finish within the hard stop. 0 switches it off.
-    hearing: speech recognition for POST /learners/{id}/hear (None: that route answers 404)."""
+    hearing: speech recognition for POST /learners/{id}/hear and /turn (None: those routes answer 404).
+    voicing: the partner's voice for POST /learners/{id}/turn (None: its turns come without audio, "why": "off")."""
     if not token:
         raise ValueError("an API token is required: the API spends GPU time")
     busy = busy or Busy(metrics_url, at=0, attempts=settings.attempts)
@@ -281,19 +300,114 @@ def create_app(model: Model, dictionary: Dictionary, scenes_dir: Path, token: st
         # prompt, packaging). A client's wait minus api_ms is travel: network and the platform's front door.
         return {**asdict(turn), "api_ms": int((time.monotonic() - received) * 1000), "server_where": SERVER_WHERE}
 
+    @app.post("/learners/{learner_id}/turn", dependencies=guarded)
+    async def spoken_turn(request: Request,
+                          learner_id: Annotated[str, PathParam(pattern=r"^[A-Za-z0-9_-]{1,64}$")]) -> StreamingResponse:
+        """hear + talk + the partner's voice in one request: the page's two other round trips (and the voice's own)
+        are gone. The learner's words are read while the speech is heard, and the voice connection is warmed then."""
+        received = time.monotonic()
+        if hearing is None:
+            raise HTTPException(404, "no speech recognition here")
+        if request.headers.get("content-type", "").split(";")[0].strip().lower() != TURN_TYPE:
+            raise HTTPException(415, f"send {TURN_TYPE}")
+        limit = MAX_BYTES + MAX_TURN_JSON
+        if int(request.headers.get("content-length") or 0) > limit:
+            raise HTTPException(413, "at most 15 seconds of audio")
+        body = bytearray()
+        async for part in request.stream():
+            body += part
+            if len(body) > limit:
+                raise HTTPException(413, "at most 15 seconds of audio")
+        head, _, wav = bytes(body).partition(b"\n")
+        body.clear()
+        try:
+            spoken = SpokenTurn.model_validate_json(head) if len(head) <= MAX_TURN_JSON else None
+        except ValidationError:
+            spoken = None
+        if spoken is None:
+            raise HTTPException(422, "need one JSON line {scene_id, conversation}, then the WAV")
+        try:
+            seconds = check_wav(wav)
+            scene = load_scene(scenes_dir, spoken.scene_id)
+        except BadAudio as problem:
+            raise HTTPException(problem.status, str(problem)) from None
+        except FileNotFoundError:
+            raise HTTPException(404, "unknown scene") from None
+        if max_turns and in_progress[0] >= max_turns:
+            raise HTTPException(429, "busy: try again in a moment", headers={"Retry-After": "1"})
+        words = asyncio.gather(asyncio.to_thread(dictionary.entries, learner_id),
+                               asyncio.to_thread(dictionary.targets, learner_id))
+        words.add_done_callback(lambda done: done.cancelled() or done.exception())    # read even if never awaited
+        warm = asyncio.create_task(voicing.prewarm()) if voicing else None
+        try:
+            started = time.monotonic()
+            text = (await hearing.transcribe(wav, scene.language)).strip()[:MAX_LINE_CHARACTERS]
+        except HearingUnavailable:
+            raise HTTPException(503, "speech recognition is starting: try again in a moment",
+                                headers={"Retry-After": "2"}) from None
+        except RuntimeError:
+            raise HTTPException(502, "speech recognition failed") from None
+        finally:
+            wav = b""
+        heard = {"heard": text, "seconds": round(seconds, 2), "asr_ms": int((time.monotonic() - started) * 1000),
+                 "api_ms": int((time.monotonic() - received) * 1000)}
+        conversation = [said.model_dump() for said in spoken.conversation] + [{"who": "learner", "text": text}]
+
+        async def stream() -> AsyncIterator[bytes]:
+            yield _line(heard)
+            if not text:
+                return
+            in_progress[0] += 1
+            try:
+                turn = await partner_turn(model, dictionary, scenes_dir, learner_id, scene.id, conversation,
+                                          busy.settings_for(settings), words=await words)
+            except UnknownLearner:
+                yield _line({"error": {"status": 404, "detail": "unknown learner"}})
+                return
+            except ValueError as problem:
+                yield _line({"error": {"status": 422, "detail": str(problem)}})
+                return
+            finally:
+                in_progress[0] -= 1
+            yield _line({"turn": {**asdict(turn), "api_ms": int((time.monotonic() - received) * 1000),
+                                  "server_where": SERVER_WHERE}})
+            if voicing is None:
+                yield _line({"audio": None, "why": "off"})
+                return
+            voiced = await voicing.open(turn.line, scene.language)     # `warm` has had the whole race to run
+            if isinstance(voiced, Unvoiced):
+                yield _line({"audio": None, "why": voiced.why})
+                return
+            try:
+                yield _line({"audio": {"rate": voiced.rate, "first_ms": voiced.first_ms,
+                                       "api_ms": int((time.monotonic() - received) * 1000)}})
+                yield voiced.first
+                async for chunk in voiced.rest:
+                    yield chunk
+            finally:
+                await voiced.rest.aclose()
+
+        return StreamingResponse(stream(), media_type=TURN_TYPE, headers={"cache-control": "no-store"})
+
     return app
 
 
+def _line(data: dict) -> bytes:
+    return json.dumps(data, ensure_ascii=False).encode() + b"\n"
+
+
 async def partner_turn(model: Model, dictionary: Dictionary, scenes_dir: Path, learner_id: str, scene_id: str,
-                       conversation: list[dict], settings: RaceSettings = RaceSettings()) -> Turn:
-    """The partner's next line for this learner in this scene. The benchmark calls this too, so it measures this path."""
+                       conversation: list[dict], settings: RaceSettings = RaceSettings(),
+                       words: tuple[set[str], list[str]] | None = None) -> Turn:
+    """The partner's next line for this learner in this scene. The benchmark calls this too, so it measures this path.
+    words: the learner's (known, targets) if already read (a spoken turn reads them while the speech is heard)."""
     scene = load_scene(scenes_dir, scene_id)
     if conversation and conversation[-1]["who"] != "learner":
         raise ValueError("the partner speaks after the learner: the last turn must be the learner's")
     # Off the event loop: with a Modal Dict these reads are network calls (a few dozen ms, modal.com/docs/guide/dicts)
     # and must not hold up the other turns in progress. Both at once, so a turn waits for one round trip, not two.
-    known, targets = await asyncio.gather(asyncio.to_thread(dictionary.entries, learner_id),
-                                          asyncio.to_thread(dictionary.targets, learner_id))
+    known, targets = words if words is not None else await asyncio.gather(
+        asyncio.to_thread(dictionary.entries, learner_id), asyncio.to_thread(dictionary.targets, learner_id))
     stage = stage_of(scene, conversation)
     # A target word the learner just used is learned: it moves to their known words before this turn's prompt.
     learned: set[str] = set()
@@ -335,6 +449,9 @@ def app_from_env() -> FastAPI:
     # /hear. Same token as the chat model.
     asr_url = os.environ.get("SCENE_ASR_URL", "")
     hearing = VllmHearing(asr_url, os.environ["SCENE_MODEL_TOKEN"]) if asr_url else None
+    # SCENE_TTS_URL: the partner's voice (deploy/modal_tts.py), for spoken turns (POST /learners/{id}/turn); same token.
+    tts_url = os.environ.get("SCENE_TTS_URL", "")
+    voicing = Voicing(tts_url, os.environ["SCENE_MODEL_TOKEN"]) if tts_url else None
     return create_app(model, dictionary, scenes_dir, os.environ["SCENE_API_TOKEN"], settings=settings,
                       metrics_url=f"{model_url}/metrics", busy=busy,
-                      max_turns=int(os.environ.get("SCENE_MAX_TURNS", "0")), hearing=hearing)
+                      max_turns=int(os.environ.get("SCENE_MAX_TURNS", "0")), hearing=hearing, voicing=voicing)

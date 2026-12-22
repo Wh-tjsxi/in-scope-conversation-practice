@@ -67,6 +67,11 @@ ASR_PORT = 8002                         # inside the container only
 # the chat model is alone). With speech recognition: chat 0.75 + speech 0.15, measured in docs/RESULTS.md.
 CHAT_MEMORY = os.environ.get("SCENE_CHAT_MEMORY", "0.75" if ASR else "0.9")
 ASR_MEMORY = os.environ.get("SCENE_ASR_MEMORY", "0.15")
+# The partner's voice (deploy/modal_tts.py), asked from HERE for a spoken turn (POST /learners/{id}/turn,
+# scene_practice/voicing.py), so the page makes one request per turn. A test copy talks to the test copy of the voice
+# app with the same SCENE_TEST_NAME. "" = spoken turns come without audio (the page then asks /api/speak).
+TTS_URL = os.environ.get("SCENE_TTS_URL", "https://wh-tjsxi--scene-practice-tts-us"
+                         + (f"-{TEST_NAME}" if TEST_NAME else "") + "-voice-web.us-east.modal.run")
 SAMPLE_LOAD = os.environ.get("SCENE_SAMPLE_LOAD", "0")              # "1": log CPU and GPU use each busy second
 # Settings passed to the API (scene_practice/app.py:app_from_env). Fewer tries when busy is ON by default (2 tries
 # from 40 running requests; 2026-12-22 test: backups 21% -> 5% at 32 learners); the others are off unless set.
@@ -127,7 +132,8 @@ app = modal.App(APP_NAME)
 # SCENE_REGION, so LEARNERS must not be recomputed there.
 SECRETS = [modal.Secret.from_name("scene-model-token"),
            modal.Secret.from_dict({**SWITCHES, "SCENE_DICTIONARY": LEARNERS, "SCENE_ASR": "1" if ASR else "0",
-                                   "SCENE_CHAT_MEMORY": CHAT_MEMORY, "SCENE_ASR_MEMORY": ASR_MEMORY})]
+                                   "SCENE_CHAT_MEMORY": CHAT_MEMORY, "SCENE_ASR_MEMORY": ASR_MEMORY,
+                                   "SCENE_TTS_URL": TTS_URL})]
 # "web": Modal's web endpoint (today's, measured). "server": Modal's newer Servers (@app.server), which skip the web
 # endpoint's queueing layer; an A/B experiment, not yet measured. Above max_concurrency a Server answers 429.
 ENTRY = os.environ.get("SCENE_ENTRY", "web")
